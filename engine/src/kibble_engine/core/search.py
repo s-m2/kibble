@@ -41,7 +41,7 @@ from kibble_engine.parsing.identifiers import split_identifier
 from kibble_engine.store.base import Store
 from kibble_engine.store.models import Hit, StoredChunk
 
-DEFAULT_RRF_K = 60  # the constant from the original RRF paper; larger flattens the tail
+DEFAULT_RRF_K = 20  # eval shows k=20 beats k=60 on code corpora (more decisive fusion)
 DEFAULT_CANDIDATES = 50
 
 STOPWORDS = frozenset(
@@ -230,11 +230,11 @@ class SearchConfig:
     mode: Mode = "hybrid"
     vector_weight: float = 1.0
     keyword_weight: float = 1.0
-    shape_weighting: bool = True
+    shape_weighting: bool = False  # eval: neutral/slightly negative on code corpora
     shape_weights: Mapping[str, tuple[float, float]] = field(default_factory=_default_shape_weights)
     drop_stopwords: bool = True
     expand_identifiers: bool = True
-    tag_weights: Mapping[str, float] = field(default_factory=_default_tag_weights)
+    tag_weights: Mapping[str, float] = field(default_factory=dict)  # eval: hurts identifier queries
     max_per_file: int = 3
     collapse_overlaps: bool = True
 

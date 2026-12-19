@@ -37,15 +37,25 @@ def test_a_single_list_keeps_its_order_and_uses_the_rrf_formula() -> None:
     assert fused[2][1] == pytest.approx(1 / 63)
 
 
+def test_rrf_default_k_is_20() -> None:
+    """Default RRF k is now 20 (eval shows it beats 60 on code corpora)."""
+    fused = rrf_fuse([[1, 2]], [1.0])  # no explicit k
+    # With k=20: rank 1 -> 1/(20+1) = 1/21, rank 2 -> 1/(20+2) = 1/22
+    assert fused[0][1] == pytest.approx(1 / 21)
+    assert fused[1][1] == pytest.approx(1 / 22)
+
+
 def test_agreement_between_lists_beats_a_single_list_win() -> None:
     # 1 tops list one, 3 tops list two, but 2 is second in both.
-    fused = rrf_fuse([[1, 2], [3, 2]], [1.0, 1.0])
+    # Use explicit k=60 to test the specific behavior
+    fused = rrf_fuse([[1, 2], [3, 2]], [1.0, 1.0], k=60)
     assert fused[0][0] == 2
     assert fused[0][1] == pytest.approx(2 / 62)
 
 
 def test_weights_shift_the_balance_between_lists() -> None:
-    fused = rrf_fuse([[1], [2]], [1.0, 3.0])
+    # Use explicit k=60 for the expected value
+    fused = rrf_fuse([[1], [2]], [1.0, 3.0], k=60)
     assert [i for i, _ in fused] == [2, 1]
     assert fused[0][1] == pytest.approx(3 / 61)
 
@@ -63,7 +73,8 @@ def test_larger_k_flattens_the_gap_between_ranks() -> None:
 
 
 def test_duplicates_within_a_list_count_once_and_empty_input_is_fine() -> None:
-    assert rrf_fuse([[1, 1, 1]], [1.0]) == [(1, pytest.approx(1 / 61))]
+    # Use explicit k=60 for the expected value
+    assert rrf_fuse([[1, 1, 1]], [1.0], k=60) == [(1, pytest.approx(1 / 61))]
     assert rrf_fuse([[], []], [1.0, 1.0]) == []
 
 
