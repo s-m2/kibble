@@ -8,8 +8,8 @@ and what a change might affect. It chunks code along syntax boundaries, combines
 vector and keyword retrieval, and (soon) a call/import graph, all in a single local
 SQLite file.
 
-> **Status: pre-alpha scaffold.** Nothing works yet; this repo is being built in the
-> open. See [`docs/roadmap.md`](docs/roadmap.md).
+> **Status: PoC 1 complete.** Vector + hybrid search, freshness, eval harness,
+> HTTP API, and MCP server are implemented and tested. See [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Design in one minute
 
@@ -61,9 +61,9 @@ and has no telemetry. API keys are read from environment variables only.
 
 ## Limitations (so far)
 
-Everything. Also by design: single language first (TS/JS), repositories up to a few
-thousand files, brute-force vector search, name-based (not type-resolved) call edges
-until the resolver lands.
+By design: single language first (TS/JS/Python), repositories up to a few thousand
+files, brute-force vector search, name-based (not type-resolved) call edges until
+the resolver lands (PoC 2). Graph edges (symbols stored, call edges not yet extracted).
 
 ## License
 

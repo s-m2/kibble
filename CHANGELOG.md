@@ -8,3 +8,24 @@ All notable changes are documented here. Format follows
 
 ### Added
 - Repository scaffold: Python engine, TypeScript MCP shim, eval harness, ADRs.
+- SQLite store: `replace_file` atomic over chunks/FTS/vectors/graph, vec0 + pure-Python backends
+- tree-sitter chunker (TS/JS/TSX/Python + text fallback), enriched embed text, symbol extraction
+- OpenAI-compatible embedder with retries, pacing, `doctor`, drift canary, `slice_dimensions`
+- Scanner (git-aware), stat sweep (racy-timestamp safe), windowed batched indexer, `Refresher`, `Session`
+- CLI: `index`, `status`, `search`, `doctor`, `serve`, `version`
+- Hybrid search: weighted RRF fusion, query-shape weighting, identifier expansion, tag weights, diversity, degradation mode
+- HTTP API: `/health`, `/search` (POST), `/index` (POST job model), `/index/{job_id}` (GET status), `/index` (GET list)
+- Eval harness: `eval/run.py`, `eval/analyze.py`, 35 questions for api-server, results in `docs/eval-results.md`
+- MCP server: `search`, `index`, `index_status`, `index_list`, `status` tools; launcher with free port, session token, health polling, orphan-safe cleanup; TypeScript client from `openapi.json`
+- Versioning: PEP 440 for Python (`kibble-engine`), semver for npm (`@kibble-ai/mcp`), lockstep enforced by `check_versions.py`
+- CI publishing: release workflow for PyPI (OIDC) and npm (provenance) on push to main
+
+### Changed
+- Default RRF k: 60 → 20 (eval validated)
+- Default tag_weights: enabled → disabled (eval validated neutral/negative)
+- Default shape_weighting: enabled → disabled (eval validated neutral/negative)
+
+### Docs
+- `docs/eval-results.md`: full eval report with metrics, ablation analysis, RRF k variants
+- `docs/mcp-client.md`: per-project OpenCode MCP setup guide with AGENTS.md snippet
+- `AGENTS.md`: versioning policy (PEP 440 vs semver), version bump instructions

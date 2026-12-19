@@ -1,14 +1,14 @@
 # Roadmap
 
-## PoC 1: vector
-- [ ] Schema, `SqliteStore`, `replace_file`, crash-atomicity test
-- [ ] OpenAI-compatible embedder, `embedder_id`, `doctor` command, fake test server
-- [ ] Tree-sitter chunker (TS/JS first), enriched embed text, fixtures
-- [ ] Manifest, stat sweep, `refresh_files`, freshness metadata
-- [ ] Hybrid search (sqlite-vec + FTS5 + RRF)
-- [ ] Eval harness: chunking, fusion, distractor volume, freshness cases
-- [ ] FastAPI endpoints + job model for indexing
-- [ ] MCP shim: generated client, launcher lifecycle, tools
+## PoC 1: vector (complete)
+- [x] Schema, `SqliteStore`, `replace_file`, crash-atomicity test
+- [x] OpenAI-compatible embedder, `embedder_id`, `doctor` command, fake test server
+- [x] Tree-sitter chunker (TS/JS/Python), enriched embed text, fixtures
+- [x] Manifest, stat sweep, `refresh_files`, freshness metadata
+- [x] Hybrid search (sqlite-vec + FTS5 + RRF)
+- [x] Eval harness: chunking, fusion, distractor volume, freshness cases
+- [x] FastAPI endpoints + job model for indexing
+- [x] MCP shim: generated client, launcher lifecycle, tools
 
 ## PoC 2: graph
 - [ ] Symbols and edges per file inside `replace_file`
