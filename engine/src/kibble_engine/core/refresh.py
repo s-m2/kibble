@@ -33,7 +33,7 @@ from kibble_engine.embedders.base import Embedder
 from kibble_engine.parsing import DEFAULT_MAX_CHARS, DEFAULT_MIN_CHARS
 from kibble_engine.store.base import Store
 
-DEFAULT_INLINE_FILES = 25  # query-time budget before work is deferred
+DEFAULT_INLINE_FILES = 25
 
 
 @dataclass
@@ -103,6 +103,12 @@ def plan_changes(
 
 
 class Refresher:
+    """Bring the index in line with the working tree.
+
+    `refresh()` is the one code path behind every trigger. Refreshes are serialised
+    by a lock: one refresh at a time; concurrent callers queue.
+    """
+
     def __init__(
         self,
         root: Path,
@@ -129,7 +135,7 @@ class Refresher:
             min_chars=min_chars,
             window_chunks=window_chunks,
         )
-        self._lock = threading.RLock()  # one refresh at a time; concurrent callers queue
+        self._lock = threading.RLock()
 
     def plan(self, paths: Iterable[str | Path] | None = None) -> tuple[ScanResult, SweepResult]:
         return plan_changes(

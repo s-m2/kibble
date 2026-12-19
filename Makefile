@@ -14,6 +14,8 @@ test:             ## run all tests
 lint:             ## lint + format check (Python)
 	uv run ruff check .
 	uv run ruff format --check .
+	uv run python scripts/check_inline_comments.py
+	node scripts/check_inline_comments_ts.mjs
 
 typecheck:        ## static type checks
 	uv run pyright

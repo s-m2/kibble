@@ -47,10 +47,15 @@ def cosine(a: Sequence[float], b: Sequence[float]) -> float:
 
 @dataclass(frozen=True, slots=True)
 class EmbedderInfo:
+    """Identifies the vectors an embedder produces.
+
+    `host` is informational only and is never part of the embedder id.
+    """
+
     embedder_id: str
     model: str
     dim: int
-    host: str  # informational only (never part of the id)
+    host: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,7 +80,7 @@ class EmbedderStats:
             setattr(self, name, getattr(self, name) + amount)
 
 
-ProgressCallback = Callable[[int, int], None]  # (embedded so far, total)
+ProgressCallback = Callable[[int, int], None]
 
 
 class Embedder(Protocol):

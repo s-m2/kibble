@@ -39,24 +39,37 @@ DEFAULT_WINDOW_CHUNKS = 256
 DEFAULT_WINDOW_FILES = 64
 _BINARY_SNIFF_BYTES = 8192
 
-ProgressCallback = Callable[[int, int], None]  # (files finished, files total)
+ProgressCallback = Callable[[int, int], None]
 
 
 @dataclass(frozen=True, slots=True)
 class IndexOutcome:
+    """Outcome of indexing one file.
+
+    `chunks` is the total number of chunks; `embedded` is how many needed a new
+    embedding (not served from cache); `cached` is how many were served from cache.
+    """
+
     path: str
     status: Literal["indexed", "empty", "binary"]
     chunks: int = 0
-    embedded: int = 0  # chunks that needed a new embedding
-    cached: int = 0  # chunks served from the embedding cache
+    embedded: int = 0
+    cached: int = 0
 
 
 @dataclass
 class IndexRun:
+    """Result of an indexing run.
+
+    `failed` is a list of (path, reason) pairs for files that errored.
+    `pending` lists files not attempted (or retryable) due to a budget cap.
+    `aborted` explains why the run stopped early, if it did.
+    """
+
     outcomes: list[IndexOutcome] = field(default_factory=list)
-    failed: list[tuple[str, str]] = field(default_factory=list)  # (path, reason)
-    pending: list[str] = field(default_factory=list)  # not attempted, or retryable
-    aborted: str | None = None  # why the run stopped early, if it did
+    failed: list[tuple[str, str]] = field(default_factory=list)
+    pending: list[str] = field(default_factory=list)
+    aborted: str | None = None
 
     @property
     def embedded_chunks(self) -> int:
@@ -69,12 +82,18 @@ class IndexRun:
 
 @dataclass
 class _Prepared:
+    """Prepared indexer input for one file.
+
+    `parsed` is None for binary files (recorded without chunks).
+    `missing` maps chunk_hash -> embed_text for chunks not yet embedded.
+    """
+
     scanned: ScannedFile
     record: FileRecord
-    parsed: ParsedFile | None  # None for binary files (recorded without chunks)
+    parsed: ParsedFile | None
     status: Literal["indexed", "empty", "binary"]
     cached: dict[str, list[float]] = field(default_factory=dict)
-    missing: dict[str, str] = field(default_factory=dict)  # chunk_hash -> embed_text
+    missing: dict[str, str] = field(default_factory=dict)
 
 
 class Indexer:
@@ -142,8 +161,13 @@ class Indexer:
     # ---------------------------------------------------------------- internals
 
     def _prepare(self, scanned: ScannedFile) -> _Prepared:
+        """Stat before reading so a concurrent edit is never recorded as indexed.
+
+        The stat is taken before the content is read, so an edit racing the indexer
+        is never recorded as indexed; the next sweep sees a different mtime.
+        """
         path = self._root / scanned.path
-        stat = path.stat()  # BEFORE reading: a concurrent edit then shows up as a newer mtime
+        stat = path.stat()
         data = path.read_bytes()
         record = FileRecord(
             path=scanned.path,
@@ -192,6 +216,11 @@ class Indexer:
     def _embed_window(
         self, window: list[_Prepared], run: IndexRun
     ) -> dict[str, list[float]] | None:
+        """Embed one window of chunks.
+
+        Auth, credits, rate limits, outages, and bad responses are treated as fatal:
+        nothing in this window was written, it all stays as it was.
+        """
         wanted: dict[str, str] = {}
         for prepared in window:
             wanted.update(prepared.missing)
@@ -204,8 +233,6 @@ class Indexer:
         except EmbedderRequestError:
             return self._embed_isolating(window, run)
         except EmbedderError as exc:
-            # Auth, credits, rate limits, outages, bad responses: it will keep failing,
-            # so stop. Nothing in this window was written; it all stays as it was.
             run.aborted = str(exc)
             run.pending.extend(p.scanned.path for p in window)
             log.warning("indexing stopped: %s", exc)
@@ -233,6 +260,11 @@ class Indexer:
         return vectors
 
     def _commit(self, prepared: _Prepared, vectors: dict[str, list[float]], run: IndexRun) -> None:
+        """Store one file's chunks in the index.
+
+        A store error for one file must not sink the run: other files in the window
+        are still committed.
+        """
         chunks: list[ChunkRecord] = []
         symbols: list[SymbolRecord] = []
         embedded = cached = 0
@@ -264,7 +296,7 @@ class Indexer:
             ]
         try:
             self._store.replace_file(prepared.record, chunks, symbols)
-        except Exception as exc:  # one bad file must not sink the run
+        except Exception as exc:
             log.exception("could not store %s", prepared.scanned.path)
             run.failed.append((prepared.scanned.path, f"store error: {exc}"))
             return

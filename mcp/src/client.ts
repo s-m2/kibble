@@ -18,23 +18,36 @@ export interface Health {
 }
 
 export interface SearchRequest {
+  /** Search query. */
   query: string;
-  k?: number; // default 10, 1-50
-  mode?: "hybrid" | "vector" | "keyword"; // default hybrid
+  /** Number of results. @default 10 */
+  k?: number;
+  /** Search mode. @default "hybrid" */
+  mode?: "hybrid" | "vector" | "keyword";
   path_prefix?: string | null;
   languages?: string[] | null;
   exclude_tags?: string[];
-  vector_weight?: number; // default 1.0, 0-10
-  keyword_weight?: number; // default 1.0, 0-10
-  shape_weighting?: boolean; // default false
-  drop_stopwords?: boolean; // default true
-  expand_identifiers?: boolean; // default true
-  tag_weights?: Record<string, number>; // default {}
-  max_per_file?: number; // default 3, 1-20
-  collapse_overlaps?: boolean; // default true
-  rrf_k?: number; // default 20, 1-1000
-  fresh?: boolean; // default true
-  max_refresh_files?: number | null; // default 25
+  /** Vector weight. @default 1.0 */
+  vector_weight?: number;
+  /** Keyword weight. @default 1.0 */
+  keyword_weight?: number;
+  /** Use query-shape weighting. @default false */
+  shape_weighting?: boolean;
+  /** Drop stopwords. @default true */
+  drop_stopwords?: boolean;
+  /** Expand identifiers. @default true */
+  expand_identifiers?: boolean;
+  /** Tag weights. @default {} */
+  tag_weights?: Record<string, number>;
+  /** Max hits per file. @default 3 */
+  max_per_file?: number;
+  /** Collapse overlapping chunks. @default true */
+  collapse_overlaps?: boolean;
+  /** RRF k parameter. @default 20 */
+  rrf_k?: number;
+  /** Refresh index first. @default true */
+  fresh?: boolean;
+  max_refresh_files?: number | null;
 }
 
 export interface SearchHit {
@@ -133,10 +146,14 @@ export const IndexRequestSchema = z.object({
 // ============================================================================
 
 export interface ClientOptions {
-  baseUrl: string; // e.g. "http://127.0.0.1:12345"
-  token?: string; // bearer token
-  headers?: Record<string, string>; // additional headers (X-Kibble-Repo, X-Kibble-Config)
-  timeout?: number; // ms, default 30000
+  /** Engine base URL, e.g. "http://127.0.0.1:12345". */
+  baseUrl: string;
+  /** Bearer token for engine auth. */
+  token?: string;
+  /** Additional headers (X-Kibble-Repo, X-Kibble-Config). */
+  headers?: Record<string, string>;
+  /** Timeout in ms. @default 30000 */
+  timeout?: number;
 }
 
 export class KibbleApiError extends Error {

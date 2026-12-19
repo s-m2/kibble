@@ -131,7 +131,12 @@ _GENERATED_DIRS = frozenset({"generated", "__generated__"})
 
 @dataclass(frozen=True, slots=True)
 class ScannedFile:
-    path: str  # repo-relative, forward slashes
+    """One file discovered by the scanner.
+
+    `path` is repo-relative with forward slashes.
+    """
+
+    path: str
     size: int
     mtime_ns: int
     tags: str = ""
@@ -139,8 +144,13 @@ class ScannedFile:
 
 @dataclass
 class ScanResult:
+    """Result of scanning a repository for indexable files.
+
+    `skipped` maps path -> reason for files that were not indexable.
+    """
+
     files: dict[str, ScannedFile] = field(default_factory=dict)
-    skipped: dict[str, str] = field(default_factory=dict)  # path -> reason
+    skipped: dict[str, str] = field(default_factory=dict)
     used_git: bool = False
 
 
@@ -209,9 +219,13 @@ def scan_paths(
 def _filter(
     root: Path, candidates: list[str], max_file_bytes: int, result: ScanResult
 ) -> ScanResult:
+    """Filter candidates into indexable files or skipped reasons.
+
+    Never indexes the .kibble directory (our own index).
+    """
     for rel in sorted(set(candidates)):
         if rel == ".kibble" or rel.startswith(".kibble/"):
-            continue  # never index our own index
+            continue
         outcome = inspect_file(root, rel, max_file_bytes)
         if isinstance(outcome, ScannedFile):
             result.files[rel] = outcome

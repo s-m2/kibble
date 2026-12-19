@@ -131,7 +131,6 @@ def main():
         print_metrics_table(configs, kind_by_config, questions)
         print()
 
-    # Ablation analysis: hybrid vs hybrid minus each switch
     print("## Ablation Analysis (hybrid baseline vs. each switch off)")
     print()
     hybrid_results = by_config.get("hybrid", [])

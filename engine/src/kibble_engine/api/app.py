@@ -87,18 +87,21 @@ class JobStore:
 
 
 class SessionCache:
-    """Cache of open sessions per repo root."""
+    """Cache of open sessions per repo root.
+
+    `_sessions` maps repo_root -> (session, last_used).
+    `_ttl` is 300 seconds (5 minutes).
+    """
 
     def __init__(self) -> None:
-        self._sessions: dict[str, tuple[Any, float]] = {}  # repo_root -> (session, last_used)
+        self._sessions: dict[str, tuple[Any, float]] = {}
         self._lock = threading.RLock()
-        self._ttl = 300  # 5 minutes
+        self._ttl = 300
 
     def get(
         self, repo_root: str, config_path: str | None, environ: Mapping[str, str] | None
     ) -> Any:
         with self._lock:
-            # Clean expired
             now = time.time()
             expired = [k for k, (_, t) in self._sessions.items() if now - t > self._ttl]
             for k in expired:
@@ -110,7 +113,6 @@ class SessionCache:
                 self._sessions[repo_root] = (sess, now)
                 return sess
 
-            # Create new session
             sess = open_session(
                 Path(repo_root),
                 config_path=Path(config_path) if config_path else None,
@@ -124,9 +126,6 @@ class SessionCache:
             for sess, _ in self._sessions.values():
                 sess.close()
             self._sessions.clear()
-
-
-# Pydantic models for API
 
 
 class SearchRequest(BaseModel):
@@ -212,7 +211,6 @@ def create_app(token: str | None = None) -> FastAPI:
         if not hmac.compare_digest(supplied.encode(), token.encode()):
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="invalid or missing token")
 
-    # Shared state
     session_cache = SessionCache()
     job_store = JobStore()
 
@@ -291,7 +289,6 @@ def create_app(token: str | None = None) -> FastAPI:
     @app.post("/index", response_model=IndexJobResponse, dependencies=[Depends(require_token)])
     def index_start(req: IndexRequest) -> IndexJobResponse:
         repo_root = str(Path(req.repo).resolve())
-        # Ensure repo_root is absolute and resolved
         job = job_store.create(repo_root)
 
         def run_index_job(job_id: str) -> None:

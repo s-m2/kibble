@@ -18,6 +18,9 @@ Pipeline for one file:
 Sizes are measured in bytes of UTF-8 source, a cheap, conservative proxy for tokens.
 Files in unsupported languages go through the same steps 3-5 using paragraphs as
 units ("text" chunks).
+
+SYMBOL_KINDS: kinds that become graph symbols (variables and properties are
+searchable but not nodes): function, method, class, interface, type, enum.
 """
 
 from __future__ import annotations
@@ -40,7 +43,6 @@ log = logging.getLogger(__name__)
 DEFAULT_MAX_CHARS = 2400
 DEFAULT_MIN_CHARS = 300
 
-# Kinds that become graph symbols (variables and properties are searchable but not nodes).
 SYMBOL_KINDS = frozenset({"function", "method", "class", "interface", "type", "enum"})
 
 _LANGUAGE_CACHE: dict[str, Any] = {}
@@ -125,7 +127,9 @@ def chunk_tree(
 
 
 def _parse(spec: LanguageSpec, data: bytes) -> SyntaxNode:
-    from tree_sitter import Parser  # lazy: keeps the chunking logic importable without it
+    """Parse with tree-sitter, importing the grammar lazily so the module loads
+    even without tree-sitter installed."""
+    from tree_sitter import Parser
 
     language = _LANGUAGE_CACHE.get(spec.name)
     if language is None:
@@ -271,8 +275,8 @@ def _fit(ctx: _Ctx, unit: _Unit, node: SyntaxNode | None) -> list[_Unit]:
     pieces = _flatten(ctx, node) if node is not None else [(unit.start, unit.end)]
     if not pieces:
         pieces = [(unit.start, unit.end)]
-    pieces[0] = (unit.start, pieces[0][1])  # first part keeps leading comments
-    pieces[-1] = (pieces[-1][0], unit.end)  # last part keeps the wrapper's tail
+    pieces[0] = (unit.start, pieces[0][1])
+    pieces[-1] = (pieces[-1][0], unit.end)
     pieces = [r for p in pieces for r in _hard_split(ctx.source, p[0], p[1], ctx.max_chars)]
     ranges = _pack(pieces, ctx.max_chars)
     parts: list[_Unit] = []
@@ -398,11 +402,11 @@ def _emit(
     for unit in units:
         start = unit.start
         while start < unit.end and ctx.source[start] in b" \t\r\n":
-            start += 1  # drop leading blank lines
+            start += 1
         if start >= unit.end:
             continue
         while start > 0 and ctx.source[start - 1] in (0x20, 0x09):
-            start -= 1  # keep the first line's indentation
+            start -= 1
         content = ctx.source[start : unit.end].decode("utf-8", errors="replace").rstrip()
         if not content.strip():
             continue

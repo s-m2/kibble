@@ -130,7 +130,7 @@ export async function spawnEngine(
     ...args,
     "--port",
     String(port),
-    "--no-auth", // we handle auth via token
+    "--no-auth",
   ];
 
   // Prepare environment

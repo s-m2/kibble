@@ -28,6 +28,11 @@ def _pick_free_port(host: str) -> int:
 
 
 def _serve(args: argparse.Namespace) -> int:
+    """Run the local HTTP engine (127.0.0.1 only).
+
+    Prints a single handshake line on stdout so a launcher can discover the port.
+    Everything else (logs, diagnostics) goes to stderr.
+    """
     import uvicorn
 
     from kibble_engine.api.app import create_app
@@ -41,8 +46,6 @@ def _serve(args: argparse.Namespace) -> int:
         return 2
 
     port = args.port or _pick_free_port("127.0.0.1")
-    # Single handshake line on stdout so a launcher can discover the port.
-    # Everything else (logs, diagnostics) goes to stderr.
     print(json.dumps({"event": "listening", "host": "127.0.0.1", "port": port}), flush=True)
     uvicorn.run(create_app(token), host="127.0.0.1", port=port, log_level="warning")
     return 0

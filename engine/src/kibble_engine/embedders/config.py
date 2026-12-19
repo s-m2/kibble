@@ -8,6 +8,29 @@ Where it comes from, lowest to highest precedence:
 Secrets are never read from the file: `api_key_env` names the environment variable
 that holds the key. There is deliberately **no default endpoint or model**: chunk
 text must never go to a hosted provider unless someone chose it.
+
+Field kinds in `_KINDS`: `"str"`, `"int"`, `"float"`, `"bool"`; `"?"` suffix means
+optional (None or empty string -> None).
+
+EmbedderConfig fields:
+
+- `base_url` — Endpoint root, usually ending in `/v1`.
+- `model` — Model name as the server knows it.
+- `api_key_env` — Environment variable holding the key (optional).
+- `batch_size` — Texts per request; rejected batches are split automatically (default 64).
+- `concurrency` — Parallel requests; use 1-2 for a single local GPU (default 4).
+- `requests_per_minute` — Self-throttle to stay under a hosted quota (optional).
+- `max_input_chars` — Longer inputs are truncated with the prefix kept (default 8000).
+- `timeout_s` — Per-request timeout (default 30).
+- `probe_timeout_s` — Timeout for the first request, which may include model load (default 120).
+- `max_retries` — Retry policy for transient errors (default 4).
+- `backoff_base_s` — Base for exponential backoff (default 1.0).
+- `dimensions` — Ask the server to shorten vectors (optional).
+- `slice_dimensions` — Keep the first N dims client-side, then re-normalise (optional).
+- `doc_prefix` — Instruction prefix for documents, e.g. `"search_document: "` (default "").
+- `query_prefix` — Instruction prefix for queries, e.g. `"search_query: "` (default "").
+- `verify_tls` — Enable TLS verification (default True).
+- `ca_bundle` — Path to a CA bundle for LAN servers with private CAs (optional).
 """
 
 from __future__ import annotations
@@ -23,7 +46,6 @@ from urllib.parse import urlsplit
 
 from kibble_engine.embedders.errors import ConfigError
 
-# field name -> kind. "?" means optional (None / empty string -> None).
 _KINDS: dict[str, str] = {
     "base_url": "str",
     "model": "str",
@@ -55,18 +77,18 @@ class EmbedderConfig:
     api_key_env: str | None = None
     batch_size: int = 64
     concurrency: int = 4
-    requests_per_minute: int | None = None  # self-throttle to stay under a hosted quota
+    requests_per_minute: int | None = None
     max_input_chars: int = 8000
     timeout_s: float = 30.0
-    probe_timeout_s: float = 120.0  # first request to a local server may load the model
+    probe_timeout_s: float = 120.0
     max_retries: int = 4
     backoff_base_s: float = 1.0
-    dimensions: int | None = None  # ask the server to truncate vectors (if it supports it)
-    slice_dimensions: int | None = None  # keep the first N dims client-side, then re-normalise
-    doc_prefix: str = ""  # e.g. "search_document: " for models that need it
-    query_prefix: str = ""  # e.g. "search_query: "
+    dimensions: int | None = None
+    slice_dimensions: int | None = None
+    doc_prefix: str = ""
+    query_prefix: str = ""
     verify_tls: bool = True
-    ca_bundle: str | None = None  # path to a CA bundle for LAN servers with private CAs
+    ca_bundle: str | None = None
 
     def __post_init__(self) -> None:
         url = self.base_url.strip().rstrip("/")

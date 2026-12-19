@@ -31,7 +31,7 @@ def _base_version(v: str) -> str:
     """
     m = re.match(r"^(\d+\.\d+\.\d+)", v)
     if not m:
-        return v  # fallback: compare raw strings
+        return v
     return m.group(1)
 
 

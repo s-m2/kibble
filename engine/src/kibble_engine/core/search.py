@@ -24,6 +24,9 @@ Around the fusion:
 
 Every default weight and threshold here is a starting guess. Each one has a switch so the
 eval harness can ablate it; none is a result.
+
+`DEFAULT_RRF_K` is 20 (not the classic 60) because eval on api-server showed better
+hit@3 (0.60 vs 0.49) and MRR@10 (0.483 vs 0.468). Lower k makes fusion more decisive.
 """
 
 from __future__ import annotations
@@ -41,7 +44,7 @@ from kibble_engine.parsing.identifiers import split_identifier
 from kibble_engine.store.base import Store
 from kibble_engine.store.models import Hit, StoredChunk
 
-DEFAULT_RRF_K = 20  # eval shows k=20 beats k=60 on code corpora (more decisive fusion)
+DEFAULT_RRF_K = 20
 DEFAULT_CANDIDATES = 50
 
 STOPWORDS = frozenset(
@@ -95,7 +98,7 @@ def keyword_query(
     terms = list(shape.tokens)
     if drop_stopwords and shape.kind != "identifier" and len(terms) >= 3:
         kept = [t for t in terms if t.lower() not in STOPWORDS]
-        terms = kept or terms  # a query made only of stopwords is better than no query
+        terms = kept or terms
     if expand_identifiers:
         seen = {t.lower() for t in terms}
         for token in list(terms):
@@ -142,12 +145,18 @@ def rrf_fuse(
 
 @dataclass(frozen=True, slots=True)
 class SearchHit:
+    """One search result hit.
+
+    `vector_rank` is the 1-based position in the (filtered) vector list.
+    `vector_score` is the cosine similarity. `keyword_score` is the negated BM25 rank.
+    """
+
     chunk: StoredChunk
     score: float
-    vector_rank: int | None = None  # 1-based position in the (filtered) vector list
+    vector_rank: int | None = None
     keyword_rank: int | None = None
-    vector_score: float | None = None  # cosine similarity
-    keyword_score: float | None = None  # -bm25
+    vector_score: float | None = None
+    keyword_score: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         c = self.chunk
@@ -170,12 +179,18 @@ class SearchHit:
 
 @dataclass
 class SearchResponse:
+    """Search results with freshness metadata.
+
+    `degraded` lists reasons results are partial (e.g. embedder unreachable).
+    `weights` is (vector, keyword) as actually used.
+    """
+
     query: str
     hits: list[SearchHit] = field(default_factory=list)
     freshness: dict[str, Any] | None = None
-    degraded: list[str] = field(default_factory=list)  # reasons results are partial
+    degraded: list[str] = field(default_factory=list)
     shape: QueryKind = "mixed"
-    weights: tuple[float, float] = (1.0, 1.0)  # (vector, keyword) actually used
+    weights: tuple[float, float] = (1.0, 1.0)
     keyword_query: str = ""
     timings_ms: dict[str, float] = field(default_factory=dict)
 
@@ -214,7 +229,7 @@ class SearchFilters:
 
 
 def _default_shape_weights() -> dict[str, tuple[float, float]]:
-    # (vector multiplier, keyword multiplier). Untuned starting guesses.
+    """(vector multiplier, keyword multiplier). Untuned starting guesses."""
     return {"identifier": (0.6, 1.4), "natural": (1.2, 0.8), "mixed": (1.0, 1.0)}
 
 
@@ -224,17 +239,23 @@ def _default_tag_weights() -> dict[str, float]:
 
 @dataclass(frozen=True)
 class SearchConfig:
+    """Search configuration.
+
+    `shape_weighting` is False (eval: neutral/slightly negative on code corpora).
+    `tag_weights` is empty by default (eval: hurts identifier queries).
+    """
+
     k: int = 10
     candidates: int = DEFAULT_CANDIDATES
     rrf_k: int = DEFAULT_RRF_K
     mode: Mode = "hybrid"
     vector_weight: float = 1.0
     keyword_weight: float = 1.0
-    shape_weighting: bool = False  # eval: neutral/slightly negative on code corpora
+    shape_weighting: bool = False
     shape_weights: Mapping[str, tuple[float, float]] = field(default_factory=_default_shape_weights)
     drop_stopwords: bool = True
     expand_identifiers: bool = True
-    tag_weights: Mapping[str, float] = field(default_factory=dict)  # eval: hurts identifier queries
+    tag_weights: Mapping[str, float] = field(default_factory=dict)
     max_per_file: int = 3
     collapse_overlaps: bool = True
 
@@ -355,10 +376,10 @@ class HybridSearcher:
         for chunk_id, score in fused:
             for tag in chunks[chunk_id].tags.split():
                 if tag == "test" and wants_tests:
-                    continue  # the query asks about tests: don't down-weight them
+                    continue
                 score *= cfg.tag_weights.get(tag, 1.0)
             rescored.append((chunk_id, score))
-        rescored.sort(key=lambda item: -item[1])  # stable: fusion tie-breaks survive
+        rescored.sort(key=lambda item: -item[1])
 
         chosen = _diversify(rescored, chunks, cfg)
         hits = [
