@@ -67,6 +67,18 @@ They are **different schemes** and do not map 1:1 on prerelease suffixes
 Run `make check-versions` after editing. It normalizes to base X.Y.Z across both
 schemes, so `1.0.0a0` and `1.0.0-alpha` are considered in lockstep (both `1.0.0`).
 
+## Kibble codebase intelligence
+
+Kibble indexes this repo for fast, fresh code answers. Prefer Kibble over grep/read
+when asking about:
+
+- "Where is X defined?" (identifier search)
+- "How does Y work?" (natural language search)
+- "What calls Z?" (cross-file usage)
+- "What changed recently?" (freshness-aware search)
+
+Available tools: `search`, `index`, `index_status`, `index_list`, `status`.
+
 ## Definition of done
 
 `make check` passes, behavior is covered by a test, and any user-visible change is in
