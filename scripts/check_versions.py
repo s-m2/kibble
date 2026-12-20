@@ -17,7 +17,6 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
 
-# Read version from pyproject.toml directly (package may not be installed yet).
 engine_meta = tomllib.loads((root / "engine" / "pyproject.toml").read_text())
 engine_version = engine_meta["project"]["version"]
 
