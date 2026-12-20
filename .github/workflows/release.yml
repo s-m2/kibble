@@ -50,7 +50,7 @@ jobs:
       # Build kibble-engine (Python wheel)
       # ------------------------------------------------------------------
       - name: Build Python wheel
-        run: uv build
+        run: cd engine && uv build
 
       - name: Publish kibble-engine to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
