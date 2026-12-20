@@ -126,7 +126,12 @@ def run_eval(
         for q in questions:
             print(f"\nQuery {q.id} ({q.kind}): {q.query[:60]}...")
             for config_name, config in configs:
-                if config.mode == "graph":
+                is_graph = config.mode == "graph"
+                is_graph_question = q.kind in ("caller", "dependency", "impact")
+                if is_graph != is_graph_question:
+                    continue
+
+                if is_graph:
                     if q.kind == "caller":
                         result = find_callers(
                             session.store,
@@ -240,7 +245,12 @@ def main():
     print(f"Loaded {len(questions)} questions for {repo_name} @ {sha[:12]}")
 
     configs = make_configs()
-    total_searches = len(configs) * len(questions)
+    total_searches = sum(
+        1
+        for q in questions
+        for _, c in configs
+        if (c.mode == "graph") == (q.kind in ("caller", "dependency", "impact"))
+    )
     print(
         f"Running {len(configs)} config variants × {len(questions)} "
         f"questions = {total_searches} searches"
