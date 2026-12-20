@@ -36,6 +36,16 @@ class FakeEmbeddingServer:
         path: str = "/v1/embeddings",
         honor_dimensions: bool = True,
     ) -> None:
+        """Test-control fields:
+
+        - `shuffle` — return items in reverse order (clients must use `index`).
+        - `reject_all_with` — HTTP status to reject all requests with (e.g. 400).
+        - `wrong_count` — return one embedding too few.
+        - `perturb` — add deterministic noise (simulates a different build/quantization).
+        - `jitter` — noise that differs per request (non-deterministic backend).
+        - `prefix_breaks_model` — a prefixed text loses all word overlap.
+        - `requests` — every request body, accepted or not.
+        """
         self.dim = dim
         self.model = model
         self.api_key = api_key
@@ -43,13 +53,13 @@ class FakeEmbeddingServer:
         self.max_input_chars = max_input_chars
         self.path = path
         self.honor_dimensions = honor_dimensions
-        self.shuffle = False  # return items in reverse order (clients must use `index`)
-        self.reject_all_with: int | None = None  # e.g. 400 for an unsupported parameter
-        self.wrong_count = False  # return one embedding too few
-        self.perturb = 0.0  # add deterministic noise: simulates a different build/quantization
-        self.jitter = 0.0  # noise that differs per request: a non-deterministic backend
-        self.prefix_breaks_model = False  # a prefixed text loses all word overlap
-        self.requests: list[dict[str, Any]] = []  # every request body, accepted or not
+        self.shuffle = False
+        self.reject_all_with: int | None = None
+        self.wrong_count = False
+        self.perturb = 0.0
+        self.jitter = 0.0
+        self.prefix_breaks_model = False
+        self.requests: list[dict[str, Any]] = []
         self.accepted_batch_sizes: list[int] = []
         self.auth_headers: list[str | None] = []
         self._script: deque[Handler] = deque()
@@ -133,7 +143,7 @@ class FakeEmbeddingServer:
 
     def _vector(self, text: str, dim: int, call: int = 0) -> list[float]:
         if self.prefix_breaks_model and text.startswith(self._PREFIXES):
-            digest = hashlib.sha256(text.encode()).hexdigest()  # one opaque token: no overlap
+            digest = hashlib.sha256(text.encode()).hexdigest()
             vector = self.embed_text(digest, dim)
         else:
             vector = self.embed_text(text, dim)

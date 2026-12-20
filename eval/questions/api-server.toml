@@ -1,0 +1,247 @@
+repo = "api-server"
+sha  = "8ae04c353f8053ad8d8e3da9f0ca99a2f6b97e5d"
+
+[[question]]
+id     = "q001"
+kind   = "natural"
+query  = "how does the server handle rate limiting for API requests?"
+expect = ["src/middleware/rateLimit.js"]
+note   = "Rate limiting middleware is a distinct concern"
+
+[[question]]
+id     = "q002"
+kind   = "natural"
+query  = "what is the flow for magic link authentication from request to token?"
+expect = ["src/controllers/auth.js", "src/routes/auth.js", "src/db/magicLinks.js"]
+note   = "Cross-file flow: controller → route → DB module"
+
+[[question]]
+id     = "q003"
+kind   = "natural"
+query  = "how are database transactions managed across multiple queries?"
+expect = ["src/db/transaction.js"]
+note   = "Transaction helpers are in a dedicated module"
+
+[[question]]
+id     = "q004"
+kind   = "natural"
+query  = "where is the JWT token secret configured and used for signing?"
+expect = ["src/controllers/auth.js", "src/middleware/auth.js"]
+note   = "Token secret used in both token generation and verification"
+
+[[question]]
+id     = "q005"
+kind   = "natural"
+query  = "how does the dev login bypass work and when is it enabled?"
+expect = ["src/routes/devLogin.js", "src/routes/index.js"]
+note   = "404-gated route registered conditionally"
+
+[[question]]
+id     = "q006"
+kind   = "natural"
+query  = "what error codes are returned for invalid magic links?"
+expect = ["src/errors.js", "src/controllers/auth.js"]
+note   = "Magic link errors use GoneError (410) and InvalidRequestError (400)"
+
+[[question]]
+id     = "q007"
+kind   = "natural"
+query  = "how are burners created and what validation happens?"
+expect = ["src/routes/burners.js", "src/db/burners.js"]
+note   = "Burner creation requires a generated code token"
+
+[[question]]
+id     = "q008"
+kind   = "natural"
+query  = "where is the PostgreSQL connection pool created and configured?"
+expect = ["src/db/index.js"]
+note   = "Single pool exported for the application"
+
+[[question]]
+id     = "q009"
+kind   = "natural"
+query  = "how does the factory pattern enable unit testing of database modules?"
+expect = ["src/db/users.js", "src/db/burners.js", "src/db/magicLinks.js"]
+note   = "Each DB module exports createXModule factory for DI"
+
+[[question]]
+id     = "q010"
+kind   = "natural"
+query  = "what middleware handles authentication for burner routes?"
+expect = ["src/middleware/auth.js", "src/routes/burners.js"]
+note   = "authenticateToken middleware applied globally on burners router"
+
+[[question]]
+id     = "q011"
+kind   = "natural"
+query  = "how are sender records associated with burners?"
+expect = ["src/db/senders.js", "src/routes/burners.js"]
+note   = "Senders belong to burners, listed via burner ID"
+
+[[question]]
+id     = "q012"
+kind   = "natural"
+query  = "what is the structure of the global error handler and what error codes does it recognize?"
+expect = ["src/middleware/errorHandler.js", "src/errors.js"]
+note   = "Centralized error handling with AppError hierarchy"
+
+[[question]]
+id     = "q013"
+kind   = "identifier"
+query  = "createUsersModule"
+expect = ["src/db/users.js"]
+note   = "Factory function name for users database module"
+
+[[question]]
+id     = "q014"
+kind   = "identifier"
+query  = "authenticateToken"
+expect = ["src/middleware/auth.js"]
+note   = "Main authentication middleware function"
+
+[[question]]
+id     = "q015"
+kind   = "identifier"
+query  = "generateAccessToken"
+expect = ["src/controllers/auth.js"]
+note   = "JWT token generation function"
+
+[[question]]
+id     = "q016"
+kind   = "identifier"
+query  = "sendMagicLink"
+expect = ["src/controllers/auth.js"]
+note   = "Magic link email sending function with DI for transport"
+
+[[question]]
+id     = "q017"
+kind   = "identifier"
+query  = "createMockPool"
+expect = ["test/helpers/mock-pool.js"]
+note   = "Test helper for creating mocked pg pool"
+
+[[question]]
+id     = "q018"
+kind   = "identifier"
+query  = "setupTestDatabase"
+expect = ["test/integration/setup/postgres.js"]
+note   = "Testcontainers setup function for integration tests"
+
+[[question]]
+id     = "q019"
+kind   = "identifier"
+query  = "createTestUser"
+expect = ["test/integration/helpers/auth.js"]
+note   = "Helper to create authenticated test user"
+
+[[question]]
+id     = "q020"
+kind   = "identifier"
+query  = "InvalidRequestError"
+expect = ["src/errors.js"]
+note   = "400 error class for validation failures"
+
+[[question]]
+id     = "q021"
+kind   = "identifier"
+query  = "ForbiddenError"
+expect = ["src/errors.js"]
+note   = "403 error class for authorization failures"
+
+[[question]]
+id     = "q022"
+kind   = "usage"
+query  = "where is ramda used in the codebase?"
+expect = ["src/db/burners.js", "src/db/users.js", "src/db/senders.js", "src/db/magicLinks.js"]
+note   = "Ramda imported in multiple DB modules for functional utilities"
+
+[[question]]
+id     = "q023"
+kind   = "usage"
+query  = "where is the mock-pool helper used in unit tests?"
+expect = ["test/unit/db/users.test.js", "test/unit/db/burners.test.js", "test/unit/db/magicLinks.test.js", "test/unit/db/senders.test.js", "test/unit/controllers/auth.test.js"]
+note   = "Mock pool used across all DB module unit tests"
+
+[[question]]
+id     = "q024"
+kind   = "usage"
+query  = "what calls the transaction helpers begin/commit/rollback?"
+expect = ["src/routes/auth.js", "src/routes/burners.js"]
+note   = "Transaction handling in routes that need atomic operations"
+
+[[question]]
+id     = "q025"
+kind   = "usage"
+query  = "where is nodemailer used to send emails?"
+expect = ["src/controllers/auth.js"]
+note   = "Only in sendMagicLink controller function"
+
+[[question]]
+id     = "q026"
+kind   = "usage"
+query  = "where is jsonwebtoken used for token signing and verification?"
+expect = ["src/controllers/auth.js", "src/middleware/auth.js"]
+note   = "JWT used in both token generation and middleware verification"
+
+[[question]]
+id     = "q027"
+kind   = "cross-file"
+query  = "how does a burner get created from generate_code to POST /burners?"
+expect = ["src/routes/burners.js", "src/db/burners.js", "src/controllers/auth.js"]
+note   = "Two-step: generate code+token, then create burner with token"
+
+[[question]]
+id     = "q028"
+kind   = "cross-file"
+query  = "trace the full magic link flow from request to token response"
+expect = ["src/routes/auth.js", "src/controllers/auth.js", "src/db/magicLinks.js", "src/db/users.js", "src/middleware/auth.js"]
+note   = "Route → controller → magicLinks DB → users DB → JWT → middleware"
+
+[[question]]
+id     = "q029"
+kind   = "cross-file"
+query  = "how does the authenticateToken middleware verify tokens and fetch users?"
+expect = ["src/middleware/auth.js", "src/db/users.js", "src/errors.js"]
+note   = "Middleware → JWT verify → users.fetch → error handling"
+
+[[question]]
+id     = "q030"
+kind   = "cross-file"
+query  = "how are database modules tested with DI and mock-pool?"
+expect = ["test/unit/db/users.test.js", "test/unit/db/burners.test.js", "src/db/users.js", "src/db/burners.js"]
+note   = "Factory pattern enables mock pool injection in tests"
+
+[[question]]
+id     = "q031"
+kind   = "cross-file"
+query  = "where are the database schema definitions for users, burners, senders, magic_links?"
+expect = ["database/schemas/schema_v1.sql"]
+note   = "Single hand-authored SQL file with all tables"
+
+[[question]]
+id     = "q032"
+kind   = "config"
+query  = "what environment variables are required for local development?"
+expect = ["example.env", "src/db/index.js"]
+note   = "PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE, TOKEN_SECRET"
+
+[[question]]
+id     = "q033"
+kind   = "config"
+query  = "how is the DEV_LOGIN_ENABLED flag used to gate the dev login route?"
+expect = ["src/routes/index.js", "src/routes/devLogin.js"]
+note   = "Route registered only when env var equals 'true'"
+
+[[question]]
+id     = "q034"
+kind   = "config"
+query  = "what are the coverage thresholds enforced in CI?"
+expect = ["package.json", "vitest.config.js"]
+note   = "70% lines/functions/statements, 60% branches"
+
+[[question]]
+id     = "q035"
+kind   = "config"
+query  = "how are database migrations created and applied with node-pg-migrate?"
+expect = ["migrate.config.js", "package.json", "database/migrations/"]
+note   = "Migration commands in package.json, config in migrate.config.js"

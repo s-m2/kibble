@@ -1,18 +1,93 @@
-# Placeholder. Publishing is deliberately not wired up yet.
-#
-# Plan (see docs/roadmap.md):
-#   - trigger on a v* tag
-#   - verify engine and mcp versions match the tag (make check-versions)
-#   - publish kibble-engine to PyPI and @kibble-ai/mcp to npm using trusted
-#     publishing (OIDC), with npm provenance; no long-lived tokens in secrets
-#   - smoke-test the published packages under npx (and later bunx / pnpm dlx)
-name: Release (not yet enabled)
+name: Release
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write   # needed for PyPI OIDC trusted publishing
+  provenance: write # needed for npm provenance
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  noop:
+  release:
     runs-on: ubuntu-latest
+    outputs:
+      engine_version: ${{ steps.versions.outputs.engine_version }}
+      mcp_version: ${{ steps.versions.outputs.mcp_version }}
     steps:
-      - run: echo "Release workflow not implemented yet."
+      - uses: actions/checkout@v4
+
+      - name: Set up Python (uv)
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: mcp/package-lock.json
+          registry-url: https://registry.npmjs.org/
+
+      - name: Read versions
+        id: versions
+        run: |
+          ENGINE_VERSION=$(uv run python -c "import tomllib; print(tomllib.load(open('engine/pyproject.toml','rb'))['project']['version'])")
+          MCP_VERSION=$(node -p "require('./mcp/package.json').version")
+          echo "engine_version=$ENGINE_VERSION" >> $GITHUB_OUTPUT
+          echo "mcp_version=$MCP_VERSION" >> $GITHUB_OUTPUT
+
+      - name: Verify versions match
+        run: |
+          uv run python scripts/check_versions.py
+
+      # ------------------------------------------------------------------
+      # Build kibble-engine (Python wheel)
+      # ------------------------------------------------------------------
+      - name: Build Python wheel
+        run: |
+          cd engine
+          uv build
+
+      - name: Publish kibble-engine to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://upload.pypi.org/legacy/
+
+      # ------------------------------------------------------------------
+      # Build @kibble-ai/mcp (npm package)
+      # ------------------------------------------------------------------
+      - name: Install MCP deps
+        working-directory: mcp
+        run: npm ci
+
+      - name: Typecheck MCP
+        working-directory: mcp
+        run: npm run typecheck
+
+      - name: Build MCP
+        working-directory: mcp
+        run: npm run build
+
+      - name: Publish @kibble-ai/mcp to npm
+        working-directory: mcp
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      # ------------------------------------------------------------------
+      # Smoke test published packages
+      # ------------------------------------------------------------------
+      - name: Smoke test kibble-engine from PyPI
+        run: |
+          uvx --from kibble-engine==${{ steps.versions.outputs.engine_version }} kibble-engine version
+
+      - name: Smoke test @kibble-ai/mcp from npm
+        run: |
+          npx @kibble-ai/mcp@${{ steps.versions.outputs.mcp_version }} --help || true

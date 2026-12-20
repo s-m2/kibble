@@ -14,6 +14,9 @@ them is handled here instead of leaking into the rest of the engine:
 - result order: restored from each item's `index`, never assumed
 - output size: learned from the first response and enforced from then on
 
+Retryable HTTP status codes (see `_RETRYABLE`): 408, 429, 500, 502, 503, 504,
+524 (timeouts), 529 ("provider overloaded", documented by OpenRouter).
+
 The client is synchronous and thread-safe; `embed_documents` runs batches on a
 small thread pool.
 """
@@ -55,7 +58,6 @@ from kibble_engine.embedders.http import httpx
 
 log = logging.getLogger(__name__)
 
-# 408/524: timeouts; 529: "provider overloaded" (all documented by OpenRouter).
 _RETRYABLE = frozenset({408, 429, 500, 502, 503, 504, 524, 529})
 _INPUT_REJECTED = frozenset({400, 413, 422})
 _MAX_BACKOFF_S = 30.0
@@ -356,12 +358,13 @@ class OpenAICompatibleEmbedder:
         return EmbedderRequestError(where)
 
     def _backoff(self, attempt: int, retry_after: float | None) -> None:
+        """Compute backoff delay with jitter so parallel workers spread out."""
         self.stats.bump("retries")
         if retry_after is not None:
             delay = min(retry_after, _MAX_RETRY_AFTER_S)
         else:
             delay = min(self._config.backoff_base_s * 2**attempt, _MAX_BACKOFF_S)
-            delay *= 1.0 + 0.25 * random.random()  # jitter, so parallel workers spread out
+            delay *= 1.0 + 0.25 * random.random()
         log.info("embedder: transient failure; retrying in %.1fs", delay)
         self._sleep(delay)
 
@@ -462,8 +465,13 @@ def _error_message(response: Any) -> str:
 
 
 def _retry_after(response: Any) -> float | None:
+    """Parse the Retry-After header value.
+
+    Returns None when the header uses an HTTP-date form (falls back to our own
+    backoff) or is absent.
+    """
     raw = response.headers.get("retry-after")
     try:
         return max(0.0, float(raw)) if raw is not None else None
     except ValueError:
-        return None  # HTTP-date form: fall back to our own backoff
+        return None

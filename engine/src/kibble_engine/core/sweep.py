@@ -27,9 +27,14 @@ RACY_WINDOW_S = 2
 
 @dataclass
 class SweepResult:
+    """Result of comparing a scan with the manifest.
+
+    `touched` lists files with same content but new stat data (e.g. a touch).
+    """
+
     new: list[ScannedFile] = field(default_factory=list)
     changed: list[ScannedFile] = field(default_factory=list)
-    touched: list[ScannedFile] = field(default_factory=list)  # same content, new stat data
+    touched: list[ScannedFile] = field(default_factory=list)
     deleted: list[str] = field(default_factory=list)
     unchanged: int = 0
 
@@ -54,7 +59,12 @@ def sweep(
     only: Collection[str] | None = None,
 ) -> SweepResult:
     """Compare a scan with the manifest. With `only`, restrict deletions to those paths
-    (a targeted refresh must not conclude that every other file was deleted)."""
+    (a targeted refresh must not conclude that every other file was deleted).
+
+    If a file vanished between scan and read, the next sweep will see it as deleted.
+    Files whose content matches but stat data changed are "touched", re-stamping so
+    the racy timestamp window moves forward.
+    """
     result = SweepResult()
     for path, scanned in scan.files.items():
         state = manifest.get(path)
@@ -68,13 +78,13 @@ def sweep(
             continue
         digest = _hash_file(root / path)
         if digest is None:
-            continue  # vanished between scan and read; the next sweep will see it as deleted
+            continue
         if digest != state.content_hash:
             result.changed.append(scanned)
         elif stat_same and not racy:
             result.unchanged += 1
         else:
-            result.touched.append(scanned)  # re-stamp so the racy window moves forward
+            result.touched.append(scanned)
 
     candidates = manifest.keys() if only is None else [p for p in only if p in manifest]
     result.deleted = sorted(p for p in candidates if p not in scan.files)

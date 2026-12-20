@@ -48,7 +48,7 @@ log = logging.getLogger(__name__)
 SCHEMA_VERSION = 1
 VectorBackend = Literal["auto", "vec0", "python"]
 
-_SQL_BATCH = 500  # stay well under SQLite's bound-variable limit
+_SQL_BATCH = 500
 
 
 class StoreError(Exception):
@@ -168,7 +168,7 @@ class SqliteStore:
         try:
             conn.execute("PRAGMA journal_mode = WAL")
             conn.execute("PRAGMA synchronous = NORMAL")
-            conn.execute("PRAGMA foreign_keys = ON")  # per-connection, not persistent
+            conn.execute("PRAGMA foreign_keys = ON")
             conn.execute("PRAGMA busy_timeout = 5000")
             _check_fts5(conn)
 
@@ -308,8 +308,11 @@ class SqliteStore:
         symbols: Sequence[SymbolRecord] = (),
         edges: Sequence[EdgeRecord] = (),
     ) -> None:
-        # Validate and pack everything *before* touching the database, so bad
-        # input can never leave a half-written file behind.
+        """Replace one file's index entry atomically.
+
+        Everything is validated and packed before touching the database, so bad
+        input can never leave a half-written file behind.
+        """
         self._validate(file, chunks, symbols, edges)
         blobs = [_pack(c.embedding, self._dim) for c in chunks]
 
@@ -347,6 +350,10 @@ class SqliteStore:
         FTS5 external-content tables must be told the *old* values to remove, so
         they are read from `chunks` before the cascade deletes those rows. Virtual
         tables don't take part in foreign-key cascades, so vectors go explicitly.
+
+        Deleting the file row cascades to chunks, symbols, and edges. Edges in
+        *other* files that pointed at these symbols get target_symbol = NULL
+        (ON DELETE SET NULL).
         """
         rows = conn.execute(
             "SELECT id, symbol_terms, content FROM chunks WHERE file_path = ?", (path,)
@@ -361,8 +368,6 @@ class SqliteStore:
                 conn.executemany(
                     "DELETE FROM chunk_vecs WHERE rowid = ?", [(r["id"],) for r in rows]
                 )
-        # Cascades to chunks, symbols and edges; edges in *other* files that
-        # pointed at these symbols get target_symbol = NULL (ON DELETE SET NULL).
         conn.execute("DELETE FROM files WHERE path = ?", (path,))
 
     def _insert_file(
@@ -485,6 +490,11 @@ class SqliteStore:
         return found
 
     def vector_search(self, embedding: Sequence[float], k: int) -> list[Hit]:
+        """Return the k nearest chunks by cosine similarity.
+
+        Vectors are unit-normalised, so L2 distance d relates to cosine as
+        cos = 1 - d^2 / 2.
+        """
         query = _pack(embedding, self._dim)
         with self._lock:
             if self._use_vec0:
@@ -493,7 +503,6 @@ class SqliteStore:
                     "WHERE embedding MATCH ? AND k = ? ORDER BY distance",
                     (query, k),
                 ).fetchall()
-                # Unit vectors: L2 distance d relates to cosine as cos = 1 - d^2 / 2.
                 return [Hit(r["rowid"], 1.0 - (r["distance"] ** 2) / 2.0) for r in rows]
             return self._scan_vectors(_unpack(query, self._dim), k)
 
@@ -510,17 +519,20 @@ class SqliteStore:
         return [Hit(chunk_id, score) for score, chunk_id in heapq.nlargest(k, scored)]
 
     def keyword_search(self, query: str, k: int, *, match_all: bool = False) -> list[Hit]:
+        """Return the k nearest chunks by BM25 keyword relevance.
+
+        Weights follow column order: symbol_terms counts 5x the body text.
+        FTS5's bm25() is lower-is-better (negative), so the sign is flipped.
+        """
         match = _fts_query(query, match_all)
         if not match:
             return []
         with self._lock:
-            # Weights follow column order: symbol_terms counts 5x the body text.
             rows = self._conn.execute(
                 "SELECT rowid, bm25(chunks_fts, 5.0, 1.0) AS rank FROM chunks_fts "
                 "WHERE chunks_fts MATCH ? ORDER BY rank LIMIT ?",
                 (match, k),
             ).fetchall()
-        # FTS5's bm25() is lower-is-better (negative); flip so higher is better.
         return [Hit(r["rowid"], -r["rank"]) for r in rows]
 
     def get_chunks(self, chunk_ids: Sequence[int]) -> list[StoredChunk]:

@@ -6,6 +6,9 @@ they serve, and may change it without notice. Vectors from two different builds 
 lowers retrieval quality. The canary is one fixed text, embedded the first time an
 index is used with an embedder and re-embedded on later runs: if the vector moved, the
 endpoint changed and the index should be re-embedded.
+
+DEFAULT_THRESHOLD (0.999): BF16 on different GPUs agrees to ~4+ nines; a different
+quantization or build usually lands below this. Tunable, but err towards noticing.
 """
 
 from __future__ import annotations
@@ -19,8 +22,6 @@ from kibble_engine.embedders.openai_compatible import OpenAICompatibleEmbedder
 
 CANARY_TEXT = "def validate_token(token):\n    return token.expires_at > now()"
 
-# BF16 on different GPUs agrees to ~4+ nines; a different quantization or build usually
-# lands below this. Tunable, but err towards noticing.
 DEFAULT_THRESHOLD = 0.999
 
 
@@ -32,8 +33,14 @@ class MetaStore(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class CanaryResult:
+    """Result of a canary check.
+
+    `similarity` is the cosine similarity to the recorded canary vector; None when
+    the canary was just recorded (first run).
+    """
+
     status: Literal["recorded", "ok", "drift"]
-    similarity: float | None  # cosine to the recorded canary; None when just recorded
+    similarity: float | None
 
     @property
     def message(self) -> str:
@@ -56,7 +63,7 @@ def check_canary(
 ) -> CanaryResult:
     """Embed the canary and compare it with the vector recorded for this embedder id."""
     vector = embedder.embed_documents([CANARY_TEXT])[0]
-    key = f"canary:{embedder.info.embedder_id}"  # info is available once a response was seen
+    key = f"canary:{embedder.info.embedder_id}"
     recorded = store.get_meta(key)
     if recorded is None:
         store.set_meta(key, json.dumps([round(x, 7) for x in vector]))

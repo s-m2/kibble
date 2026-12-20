@@ -1,6 +1,6 @@
 {
   "name": "@kibble-ai/mcp",
-  "version": "0.0.1",
+  "version": "1.0.0-alpha",
   "description": "Kibble MCP server: bite-sized codebase intelligence for coding agents.",
   "license": "Apache-2.0",
   "type": "module",
@@ -27,6 +27,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@types/bun": "^1.5.0",
     "@types/node": "^26.6.6",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

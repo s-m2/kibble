@@ -11,6 +11,9 @@ Each adapter answers three questions about a syntax node, using plain tree walki
 Grammar assumptions live here and are checked against real grammars by
 tests/test_chunker_grammars.py. If a grammar release renames a node type,
 `scripts/dump_ast.py <file>` shows the tree so the fix is a one-line change.
+
+Grammar imports are lazy (in `_load_*` functions) so a missing grammar package
+degrades to the text fallback instead of breaking `import kibble_engine`.
 """
 
 from __future__ import annotations
@@ -25,16 +28,24 @@ from kibble_engine.parsing.nodes import SyntaxNode
 
 @dataclass(frozen=True, slots=True)
 class Described:
-    kind: str  # function | class | interface | type | enum | method | property | variable
+    """Result of describing a syntax node.
+
+    `kind` is one of: function, class, interface, type, enum, method, property,
+    variable.
+    """
+
+    kind: str
     name: str | None
     container: bool = False
 
 
 @dataclass(frozen=True)
 class LanguageSpec:
+    """`load` returns a tree_sitter.Language."""
+
     name: str
     extensions: tuple[str, ...]
-    load: Callable[[], Any]  # returns a tree_sitter.Language
+    load: Callable[[], Any]
     comment_types: frozenset[str]
     unwrap: Callable[[SyntaxNode], SyntaxNode]
     describe: Callable[[SyntaxNode, bytes], Described | None]
@@ -69,7 +80,6 @@ def _js_describe(node: SyntaxNode, source: bytes) -> Described | None:
     if t in ("function_declaration", "generator_function_declaration", "function_signature"):
         return Described("function", _name_of(node, source))
     if t in ("function_expression", "arrow_function", "generator_function", "function"):
-        # Reached via `export default function () {}` and similar.
         return Described("function", _name_of(node, source) or "default")
     if t in ("class_declaration", "abstract_class_declaration", "class"):
         return Described("class", _name_of(node, source) or "default", container=True)
@@ -85,7 +95,7 @@ def _js_describe(node: SyntaxNode, source: bytes) -> Described | None:
             return None
         name_node = declarator.child_by_field_name("name")
         if name_node is None or name_node.type != "identifier":
-            return None  # destructuring etc.
+            return None
         value = declarator.child_by_field_name("value")
         kind = "function" if value is not None and value.type in _JS_FUNCTION_VALUES else "variable"
         return Described(kind, node_text(name_node, source))
@@ -116,8 +126,12 @@ def _py_unwrap(node: SyntaxNode) -> SyntaxNode:
 
 
 def _py_describe(node: SyntaxNode, source: bytes) -> Described | None:
+    """Describe a Python syntax node.
+
+    `function_definition` covers both `def` and `async def` (they share the node type).
+    """
     t = node.type
-    if t == "function_definition":  # async defs share this node type
+    if t == "function_definition":
         return Described("function", _name_of(node, source))
     if t == "class_definition":
         return Described("class", _name_of(node, source), container=True)
@@ -136,8 +150,6 @@ def _py_members(node: SyntaxNode) -> Sequence[SyntaxNode]:
 
 
 # ----------------------------------------------------------------------- loaders
-# Imports are lazy so a missing grammar package degrades to the text fallback
-# instead of breaking `import kibble_engine`.
 
 
 def _load_python() -> Any:

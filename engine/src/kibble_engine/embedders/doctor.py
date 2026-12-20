@@ -2,6 +2,13 @@
 
 Each check returns ok / warn / fail with a sentence that says what to do next.
 A failed endpoint check stops the rest, since nothing else would be meaningful.
+
+Prefix hints (`_PREFIX_HINTS`): model families whose cards recommend asymmetric
+prefixes, checked by substring. Covers E5, Nemotron 3 Embed, nomic-embed, and BGE.
+
+Smoke test pairs (`_PAIRS`): each query should rank its own snippet first. It exists
+to catch grossly wrong setups (wrong model behind the endpoint, missing or doubled
+prefixes).
 """
 
 from __future__ import annotations
@@ -17,7 +24,6 @@ from kibble_engine.embedders.openai_compatible import OpenAICompatibleEmbedder
 
 Status = Literal["ok", "warn", "fail"]
 
-# Model families whose cards recommend asymmetric prefixes. Checked by substring.
 _PREFIX_HINTS: tuple[tuple[str, str], ...] = (
     ("e5", 'E5 models expect "passage: " for documents and "query: " for queries'),
     (
@@ -29,8 +35,6 @@ _PREFIX_HINTS: tuple[tuple[str, str], ...] = (
 )
 
 
-# A smoke test, not a benchmark: each query should rank its own snippet first. It exists to
-# catch grossly wrong setups (wrong model behind the endpoint, missing or doubled prefixes).
 _PAIRS: tuple[tuple[str, str], ...] = (
     (
         "count how often each element occurs in a list",

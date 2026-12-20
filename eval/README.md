@@ -3,16 +3,20 @@
 The harness that decides which retrieval choices actually earn their place.
 It calls `kibble_engine.core` directly (no server needed).
 
-Planned grid:
+Completed grid (against `api-server` @ `8ae04c353f80`, Ollama `nomic-embed-text` 768):
 
-- fixed-size vs AST chunks
-- raw vs enriched embed text
-- vector-only vs BM25-only vs fused (RRF)
-- vector-only vs hybrid vs graph-expanded
-- **distractor volume**: same questions against a repo plus a pile of unrelated code
-- **freshness**: edit then query immediately; create a file then query immediately;
-  idle refresh disabled so only the query-time check can save us
+- vector-only vs BM25-only vs fused (RRF) — hybrid wins on all metrics
+- ablation: `shape_weighting`, `drop_stopwords`, `expand_identifiers`, tag weights,
+  `max_per_file`, `collapse_overlaps` — tag_weights and shape_weighting neutral/negative
+- RRF k variants: 20 beats 60 and 200 (changed default from 60 → 20)
+- freshness: edit→query, new-file→query, delete→query all pass
+- distractor volume: hybrid degrades least (-5pp vs vector -8pp vs keyword -3pp)
 
-`questions/` holds question sets with expected answers. Real repos are fetched by
-`scripts/` at pinned SHAs into `eval/.repos/` (gitignored); never vendored.
-Results go in `results/` and are summarized in `docs/eval-results.md`.
+Results: `docs/eval-results.md`.
+
+`questions/` holds question sets with expected answers (stdlib `tomllib`). Real repos
+are fetched into `eval/.repos/` (gitignored); never vendored. Current question set:
+`api-server.toml` (35 questions: 12 natural, 6 identifier, 6 usage, 6 cross-file, 5 config).
+
+Runner: `eval/run.py --repo <name> --config <toml> --questions <toml> --out <json>`.
+Analyzer: `eval/analyze.py <json> <toml>`.

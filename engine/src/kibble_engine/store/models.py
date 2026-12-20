@@ -60,12 +60,15 @@ class EdgeRecord:
 
 @dataclass(frozen=True, slots=True)
 class FileState:
-    """What the manifest remembers about a file (for the stat sweep)."""
+    """What the manifest remembers about a file (for the stat sweep).
+
+    `indexed_at` is unix seconds; lets the sweep spot "racy" timestamps.
+    """
 
     content_hash: str
     mtime_ns: int
     size: int
-    indexed_at: int = 0  # unix seconds; lets the sweep spot "racy" timestamps
+    indexed_at: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,6 +81,11 @@ class Hit:
 
 @dataclass(frozen=True, slots=True)
 class StoredChunk:
+    """A stored search result chunk.
+
+    `tags` are the file's labels: 'test', 'vendor', 'generated' (space-separated).
+    """
+
     id: int
     file_path: str
     kind: str
@@ -86,7 +94,7 @@ class StoredChunk:
     start_line: int
     end_line: int
     content: str
-    tags: str = ""  # the file's labels: 'test', 'vendor', 'generated' (space-separated)
+    tags: str = ""
     language: str | None = None
 
 

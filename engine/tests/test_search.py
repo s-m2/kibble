@@ -39,8 +39,10 @@ def paths(response: Any) -> list[str]:
 
 
 def test_natural_language_query_finds_the_relevant_file_first(tmp_path: Path) -> None:
-    _, searcher = make(tmp_path, FILES)
-    response = searcher.search("how do we check that a token has not expired?")
+    # Use explicit config with shape_weighting to test the old behavior
+    cfg = SearchConfig(shape_weighting=True)
+    _, searcher = make(tmp_path, FILES, shape_weighting=True)
+    response = searcher.search("how do we check that a token has not expired?", config=cfg)
     assert response.shape == "natural" and response.weights == (1.2, 0.8)
     assert paths(response)[0] == "auth.txt"
     top = response.hits[0]
@@ -50,9 +52,11 @@ def test_natural_language_query_finds_the_relevant_file_first(tmp_path: Path) ->
 def test_exact_identifier_is_found_even_when_embeddings_are_useless(tmp_path: Path) -> None:
     files = {f"noise{i}.txt": f"generic filler number {i} about nothing\n" for i in range(8)}
     files["target.txt"] = "parseConfigV2 handles the legacy settings format\n"
-    _, searcher = make(tmp_path, files, perturb=50.0)  # noise swamps the vector signal
+    # Use explicit config with shape_weighting to test identifier weighting
+    cfg = SearchConfig(shape_weighting=True)
+    _, searcher = make(tmp_path, files, perturb=50.0, shape_weighting=True)
 
-    response = searcher.search("parseConfigV2")
+    response = searcher.search("parseConfigV2", config=cfg)
 
     assert response.shape == "identifier" and response.weights == (0.6, 1.4)
     assert response.hits[0].chunk.file_path == "target.txt"
@@ -92,21 +96,27 @@ def test_test_and_vendor_files_are_down_weighted(tmp_path: Path) -> None:
     # Named so the penalised files sort (and tie-break) *before* the real source file:
     # without the penalty they would come first.
     same = "identical unique phrase present in every copy\n"
+    # Use explicit config with tag_weights to test the penalty behavior
+    cfg = SearchConfig(tag_weights={"vendor": 0.5, "generated": 0.5, "test": 0.8})
     _, searcher = make(
         tmp_path,
         {"e2e/core.txt": same, "site-packages/core.txt": same, "src/core.txt": same},
+        tag_weights={"vendor": 0.5, "generated": 0.5, "test": 0.8},
     )
-    assert paths(searcher.search("identical unique phrase")) == [
-        "src/core.txt",
-        "e2e/core.txt",
-        "site-packages/core.txt",
-    ]
+    expected = ["src/core.txt", "e2e/core.txt", "site-packages/core.txt"]
+    assert paths(searcher.search("identical unique phrase", config=cfg)) == expected
 
 
 def test_asking_about_tests_removes_the_test_penalty(tmp_path: Path) -> None:
-    _, searcher = make(tmp_path, {"tests/core.txt": "unique phrase here\n"})
-    penalised = searcher.search("unique phrase").hits[0].score
-    unpenalised = searcher.search("unique phrase tests").hits[0].score
+    # Use explicit config with tag_weights to test the penalty behavior
+    cfg = SearchConfig(tag_weights={"vendor": 0.5, "generated": 0.5, "test": 0.8})
+    _, searcher = make(
+        tmp_path,
+        {"tests/core.txt": "unique phrase here\n"},
+        tag_weights={"vendor": 0.5, "generated": 0.5, "test": 0.8},
+    )
+    penalised = searcher.search("unique phrase", config=cfg).hits[0].score
+    unpenalised = searcher.search("unique phrase tests", config=cfg).hits[0].score
     assert unpenalised / penalised == pytest.approx(1 / 0.8)
 
 

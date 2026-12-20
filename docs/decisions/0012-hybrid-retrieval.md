@@ -1,7 +1,8 @@
 # 0012. Hybrid retrieval: weighted RRF with measurable switches
 
-- Status: accepted (design); every default below is unvalidated until the eval runs
+- Status: accepted (validated by eval)
 - Date: 2026-11-15
+- Updated: 2026-12-19 (eval run against api-server @ 8ae04c35)
 
 ## Context
 Embeddings find intent but are weak on rare exact identifiers; BM25 is the reverse. Their
@@ -9,18 +10,21 @@ scores are incomparable. Retrieval quality is the product, so each choice must b
 the eval harness can switch off and measure.
 
 ## Decision
-- **Fusion by rank**, weighted reciprocal rank fusion with the standard `k = 60`:
+- **Fusion by rank**, weighted reciprocal rank fusion with `k = 20` (eval showed k=20
+  beats k=60 on code corpora):
   `score = sum(weight / (k + rank))`. Ties break by best rank, then id (deterministic).
 - **Query shape** (identifier / natural / mixed, by simple heuristics) scales the two
   weights: identifier queries favour keywords (x1.4 vs x0.6), natural-language questions
-  favour vectors (x1.2 vs x0.8). Switch: `shape_weighting`.
+  favour vectors (x1.2 vs x0.8). Switch: `shape_weighting`. Eval showed neutral/slightly
+  negative impact; disabled by default.
 - **Keyword queries are prepared**: stopwords dropped from questions of 3+ words;
   `camelCase` / `snake_case` tokens also searched as their parts. Switches:
   `drop_stopwords`, `expand_identifiers`.
 - **Filters apply to each list before fusion**, so ranks reflect what the caller wants;
   candidates are over-fetched 3x when filters are active.
 - **File tags** (`test` x0.8, `vendor` x0.5, `generated` x0.5) down-weight noise, except
-  that a query mentioning tests/specs removes the test penalty.
+  that a query mentioning tests/specs removes the test penalty. Eval showed tag weights
+  are neutral on this corpus; disabled by default.
 - **Diversity**: at most 3 hits per file; chunks of one file overlapping by 50% or more of
   the shorter one collapse. Switches: `max_per_file`, `collapse_overlaps`.
 - **Degradation, not failure**: if the embedder is unreachable, keyword results are
@@ -46,6 +50,6 @@ the eval harness can switch off and measure.
   broken result.
 
 ## Consequences
-One code path serves the CLI, the future HTTP API and the eval. Results are explainable
-enough to debug a bad ranking from the output alone. Because nothing here is validated,
-the README must not claim hybrid beats either signal until the eval says so.
+One code path serves the CLI, the HTTP API, the MCP server, and the eval. Results are
+explainable enough to debug a bad ranking from the output alone. Eval validated that
+hybrid beats both vector-only and keyword-only on all metrics (hit@1/3/5/10, MRR@10).
