@@ -111,6 +111,31 @@ export interface IndexStatusResponse {
   jobs: IndexJobResponse[];
 }
 
+export interface GraphNode {
+  symbol: string;
+  kind: string;
+  file_path: string;
+  start_line: number;
+  end_line: number;
+  depth: number;
+  via: string | null;
+}
+
+export interface GraphEdge {
+  source: string;
+  target: string;
+  kind: string;
+}
+
+export interface GraphResult {
+  root: string;
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  truncated: boolean;
+  max_depth: number;
+  max_nodes: number;
+}
+
 // ============================================================================
 // Zod schemas for runtime validation
 // ============================================================================
@@ -269,6 +294,43 @@ export class KibbleClient {
 
   async listIndexJobs(): Promise<IndexStatusResponse> {
     return this.request<IndexStatusResponse>("GET", "/index");
+  }
+
+  // Graph
+  async findCallers(
+    symbol: string,
+    max_depth?: number,
+    max_nodes?: number,
+  ): Promise<GraphResult> {
+    const params = new URLSearchParams();
+    if (max_depth !== undefined) params.set("max_depth", String(max_depth));
+    if (max_nodes !== undefined) params.set("max_nodes", String(max_nodes));
+    const query = params.toString() ? `?${params.toString()}` : "";
+    return this.request<GraphResult>("GET", `/graph/callers/${encodeURIComponent(symbol)}${query}`);
+  }
+
+  async getDependencies(
+    symbol: string,
+    max_depth?: number,
+    max_nodes?: number,
+  ): Promise<GraphResult> {
+    const params = new URLSearchParams();
+    if (max_depth !== undefined) params.set("max_depth", String(max_depth));
+    if (max_nodes !== undefined) params.set("max_nodes", String(max_nodes));
+    const query = params.toString() ? `?${params.toString()}` : "";
+    return this.request<GraphResult>("GET", `/graph/dependencies/${encodeURIComponent(symbol)}${query}`);
+  }
+
+  async impactOfChange(
+    symbol: string,
+    max_depth?: number,
+    max_nodes?: number,
+  ): Promise<GraphResult> {
+    const params = new URLSearchParams();
+    if (max_depth !== undefined) params.set("max_depth", String(max_depth));
+    if (max_nodes !== undefined) params.set("max_nodes", String(max_nodes));
+    const query = params.toString() ? `?${params.toString()}` : "";
+    return this.request<GraphResult>("GET", `/graph/impact/${encodeURIComponent(symbol)}${query}`);
   }
 }
 

@@ -22,6 +22,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from kibble_engine import __version__
+from kibble_engine.core.graph import find_callers, get_dependencies, impact_of_change
 from kibble_engine.core.search import SearchConfig, SearchFilters
 from kibble_engine.core.session import open_session
 
@@ -173,6 +174,31 @@ class SearchResponse(BaseModel):
     weights: dict[str, float]
     keyword_query: str
     timings_ms: dict[str, float]
+
+
+class TraversalNodeModel(BaseModel):
+    symbol: str
+    kind: str
+    file_path: str
+    start_line: int
+    end_line: int
+    depth: int
+    via: str | None = None
+
+
+class TraversalEdgeModel(BaseModel):
+    source: str
+    target: str
+    kind: str
+
+
+class TraversalResponse(BaseModel):
+    root: str
+    nodes: list[TraversalNodeModel]
+    edges: list[TraversalEdgeModel]
+    truncated: bool
+    max_depth: int
+    max_nodes: int
 
 
 class IndexRequest(BaseModel):
@@ -373,6 +399,160 @@ def create_app(token: str | None = None) -> FastAPI:
                 )
                 for j in jobs
             ]
+        )
+
+    @app.get(
+        "/graph/callers/{symbol}",
+        response_model=TraversalResponse,
+        dependencies=[Depends(require_token)],
+    )
+    def graph_callers(
+        symbol: str,
+        x_kibble_repo: Annotated[str | None, Header(alias="X-Kibble-Repo")] = None,
+        x_kibble_config: Annotated[str | None, Header(alias="X-Kibble-Config")] = None,
+        max_depth: int = 3,
+        max_nodes: int = 100,
+    ) -> TraversalResponse:
+        if not x_kibble_repo:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Missing X-Kibble-Repo header")
+
+        session = _get_session(x_kibble_repo, x_kibble_config)
+        try:
+            result = find_callers(session.store, symbol, max_depth=max_depth, max_nodes=max_nodes)
+        except Exception as e:
+            raise HTTPException(
+                status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Graph traversal failed: {e}"
+            ) from e
+
+        return TraversalResponse(
+            root=result.root.name,
+            nodes=[
+                TraversalNodeModel(
+                    symbol=n.symbol.name,
+                    kind=n.symbol.kind,
+                    file_path=n.symbol.file_path,
+                    start_line=n.symbol.start_line,
+                    end_line=n.symbol.end_line,
+                    depth=n.depth,
+                    via=n.via,
+                )
+                for n in result.nodes
+            ],
+            edges=[
+                TraversalEdgeModel(
+                    source=e.source.name,
+                    target=e.target.name,
+                    kind=e.kind,
+                )
+                for e in result.edges
+            ],
+            truncated=result.truncated,
+            max_depth=result.max_depth,
+            max_nodes=result.max_nodes,
+        )
+
+    @app.get(
+        "/graph/dependencies/{symbol}",
+        response_model=TraversalResponse,
+        dependencies=[Depends(require_token)],
+    )
+    def graph_dependencies(
+        symbol: str,
+        x_kibble_repo: Annotated[str | None, Header(alias="X-Kibble-Repo")] = None,
+        x_kibble_config: Annotated[str | None, Header(alias="X-Kibble-Config")] = None,
+        max_depth: int = 3,
+        max_nodes: int = 100,
+    ) -> TraversalResponse:
+        if not x_kibble_repo:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Missing X-Kibble-Repo header")
+
+        session = _get_session(x_kibble_repo, x_kibble_config)
+        try:
+            result = get_dependencies(
+                session.store, symbol, max_depth=max_depth, max_nodes=max_nodes
+            )
+        except Exception as e:
+            raise HTTPException(
+                status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Graph traversal failed: {e}"
+            ) from e
+
+        return TraversalResponse(
+            root=result.root.name,
+            nodes=[
+                TraversalNodeModel(
+                    symbol=n.symbol.name,
+                    kind=n.symbol.kind,
+                    file_path=n.symbol.file_path,
+                    start_line=n.symbol.start_line,
+                    end_line=n.symbol.end_line,
+                    depth=n.depth,
+                    via=n.via,
+                )
+                for n in result.nodes
+            ],
+            edges=[
+                TraversalEdgeModel(
+                    source=e.source.name,
+                    target=e.target.name,
+                    kind=e.kind,
+                )
+                for e in result.edges
+            ],
+            truncated=result.truncated,
+            max_depth=result.max_depth,
+            max_nodes=result.max_nodes,
+        )
+
+    @app.get(
+        "/graph/impact/{symbol}",
+        response_model=TraversalResponse,
+        dependencies=[Depends(require_token)],
+    )
+    def graph_impact(
+        symbol: str,
+        x_kibble_repo: Annotated[str | None, Header(alias="X-Kibble-Repo")] = None,
+        x_kibble_config: Annotated[str | None, Header(alias="X-Kibble-Config")] = None,
+        max_depth: int = 3,
+        max_nodes: int = 100,
+    ) -> TraversalResponse:
+        if not x_kibble_repo:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Missing X-Kibble-Repo header")
+
+        session = _get_session(x_kibble_repo, x_kibble_config)
+        try:
+            result = impact_of_change(
+                session.store, symbol, max_depth=max_depth, max_nodes=max_nodes
+            )
+        except Exception as e:
+            raise HTTPException(
+                status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Graph traversal failed: {e}"
+            ) from e
+
+        return TraversalResponse(
+            root=result.root.name,
+            nodes=[
+                TraversalNodeModel(
+                    symbol=n.symbol.name,
+                    kind=n.symbol.kind,
+                    file_path=n.symbol.file_path,
+                    start_line=n.symbol.start_line,
+                    end_line=n.symbol.end_line,
+                    depth=n.depth,
+                    via=n.via,
+                )
+                for n in result.nodes
+            ],
+            edges=[
+                TraversalEdgeModel(
+                    source=e.source.name,
+                    target=e.target.name,
+                    kind=e.kind,
+                )
+                for e in result.edges
+            ],
+            truncated=result.truncated,
+            max_depth=result.max_depth,
+            max_nodes=result.max_nodes,
         )
 
     @app.on_event("shutdown")
