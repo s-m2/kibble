@@ -128,3 +128,40 @@ class CalleeRef:
     target_name: str
     kind: str
     target: SymbolRef | None
+
+
+@dataclass(frozen=True, slots=True)
+class TraversalNode:
+    """A symbol reached during graph traversal.
+
+    `depth` is the hop count from the root symbol (0 = root itself).
+    `via` is the edge kind that led to this node from its parent.
+    """
+
+    symbol: SymbolRef
+    depth: int
+    via: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class TraversalEdge:
+    """An edge traversed during graph traversal."""
+
+    source: SymbolRef
+    target: SymbolRef
+    kind: str
+
+
+@dataclass(frozen=True, slots=True)
+class TraversalResult:
+    """Result of bounded graph traversal.
+
+    `truncated` is True when traversal stopped early due to max_depth or max_nodes.
+    """
+
+    root: SymbolRef
+    nodes: list[TraversalNode]
+    edges: list[TraversalEdge]
+    truncated: bool
+    max_depth: int
+    max_nodes: int

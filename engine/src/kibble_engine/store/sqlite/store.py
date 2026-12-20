@@ -616,6 +616,63 @@ class SqliteStore:
             )
             return cursor.rowcount
 
+    def get_outgoing(self, symbol: str, limit: int = 50) -> list[CalleeRef]:
+        """All outgoing edges from a symbol, of any kind (calls, imports, inherits).
+
+        `target` is None when the edge is unresolved (target_symbol is NULL).
+        """
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT e.target_name, e.kind AS edge_kind, "
+                "t.id AS tid, t.name AS tname, t.kind AS tkind, t.file_path AS tfile, "
+                "t.start_line AS tstart, t.end_line AS tend "
+                "FROM symbols s "
+                "JOIN edges e ON e.source_symbol = s.id "
+                "LEFT JOIN symbols t ON t.id = e.target_symbol "
+                "WHERE s.name = ? ORDER BY e.id LIMIT ?",
+                (symbol, limit),
+            ).fetchall()
+        return [
+            CalleeRef(
+                r["target_name"],
+                r["edge_kind"],
+                None
+                if r["tid"] is None
+                else SymbolRef(
+                    r["tid"], r["tname"], r["tkind"], r["tfile"], r["tstart"], r["tend"]
+                ),
+            )
+            for r in rows
+        ]
+
+    def get_incoming(self, symbol: str, limit: int = 50) -> list[SymbolRef]:
+        """All incoming edges to a symbol, of any kind (calls, imports, inherits)."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT s.id, s.name, s.kind, s.file_path, s.start_line, s.end_line "
+                "FROM edges e JOIN symbols s ON s.id = e.source_symbol "
+                "WHERE e.target_name = ? ORDER BY s.file_path, s.start_line LIMIT ?",
+                (symbol, limit),
+            ).fetchall()
+        return [SymbolRef(*tuple(r)) for r in rows]
+
+    def get_symbol_by_name(self, name: str) -> SymbolRef | None:
+        """Look up a symbol by exact name.
+
+        Returns the first match, or None if the name is not found or is ambiguous
+        (multiple symbols share the name). Ambiguous names are the known v1
+        limitation until a type-aware resolver exists.
+        """
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT id, name, kind, file_path, start_line, end_line "
+                "FROM symbols WHERE name = ? ORDER BY file_path, start_line",
+                (name,),
+            ).fetchall()
+        if len(rows) != 1:
+            return None
+        return SymbolRef(*tuple(rows[0]))
+
     # ------------------------------------------------------- embedder changes
 
     def reset_embedder(self, embedder_id: str, embed_dim: int) -> int:
