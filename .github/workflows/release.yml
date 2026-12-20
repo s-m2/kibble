@@ -7,7 +7,6 @@ on:
 permissions:
   contents: read
   id-token: write   # needed for PyPI OIDC trusted publishing
-  provenance: write # needed for npm provenance
 
 concurrency:
   group: release-${{ github.ref }}
