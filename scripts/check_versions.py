@@ -12,11 +12,15 @@ from __future__ import annotations
 import json
 import re
 import sys
+import tomllib
 from pathlib import Path
 
-from kibble_engine import __version__
-
 root = Path(__file__).resolve().parent.parent
+
+# Read version from pyproject.toml directly (package may not be installed yet).
+engine_meta = tomllib.loads((root / "engine" / "pyproject.toml").read_text())
+engine_version = engine_meta["project"]["version"]
+
 pkg_version = json.loads((root / "mcp" / "package.json").read_text())["version"]
 match = re.search(r'VERSION = "([^"]+)"', (root / "mcp" / "src" / "version.ts").read_text())
 ts_version = match.group(1) if match else "<not found>"
@@ -36,7 +40,7 @@ def _base_version(v: str) -> str:
 
 
 versions = {
-    "kibble-engine": __version__,
+    "kibble-engine": engine_version,
     "mcp/package.json": pkg_version,
     "mcp/src/version.ts": ts_version,
 }
@@ -44,4 +48,4 @@ versions = {
 base_versions = {_base_version(v) for v in versions.values()}
 if len(base_versions) != 1:
     sys.exit(f"version mismatch: {versions}")
-print(f"versions match: base {_base_version(__version__)}")
+print(f"versions match: base {_base_version(engine_version)}")
