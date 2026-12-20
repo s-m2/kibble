@@ -50,9 +50,7 @@ jobs:
       # Build kibble-engine (Python wheel)
       # ------------------------------------------------------------------
       - name: Build Python wheel
-        run: |
-          cd engine
-          uv build
+        run: uv build
 
       - name: Publish kibble-engine to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
@@ -76,7 +74,7 @@ jobs:
 
       - name: Publish @kibble-ai/mcp to npm
         working-directory: mcp
-        run: npm publish --provenance --access public
+        run: npm publish --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
