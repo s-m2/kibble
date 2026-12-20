@@ -1,4 +1,6 @@
 import { VERSION } from "./version.js";
+import { createServer } from "http";
+import { spawn } from "child_process";
 
 export interface EngineCommand {
   command: string;
@@ -38,15 +40,13 @@ export function resolveEngineCommand(
  */
 export function pickFreePort(): Promise<number> {
   return new Promise((resolve, reject) => {
-    // Use a simpler approach: create a server on port 0, get the port, then stop
-    // Use `any` to bypass type issues with Bun.listen options
-    const server = Bun.listen({
-      port: 0,
-      fetch: () => new Response("ok"),
-    } as any);
-    const port = server.port;
-    server.stop();
-    resolve(port);
+    const server = createServer(() => {});
+    server.unref();
+    server.listen(0, "127.0.0.1", () => {
+      const port = (server.address() as { port: number }).port;
+      server.close(() => resolve(port));
+    });
+    server.on("error", reject);
   });
 }
 
@@ -143,21 +143,19 @@ export async function spawnEngine(
   };
 
   // Spawn child process
-  const proc = Bun.spawn({
-    cmd: [command, ...fullArgs],
+  const proc = spawn(command, fullArgs, {
     env: childEnv,
-    stdout: "pipe",
-    stderr: "pipe",
+    stdio: ["pipe", "pipe", "pipe"],
     cwd: repo,
   });
 
   // Capture stdout (handshake line) and stderr
-  const stdoutReader = proc.stdout.getReader();
-  const stderrReader = proc.stderr.getReader();
+  const stdoutStream = proc.stdout!;
+  const stderrStream = proc.stderr!;
 
   // Read stdout for handshake
   let handshakeLine = "";
-  for await (const chunk of readLines(stdoutReader)) {
+  for await (const chunk of readLines(stdoutStream)) {
     onStdout?.(chunk);
     handshakeLine += chunk;
     if (chunk.includes('"event":"listening"')) break;
@@ -176,7 +174,7 @@ export async function spawnEngine(
 
   // Capture stderr in background
   (async () => {
-    for await (const chunk of readLines(stderrReader)) {
+    for await (const chunk of readLines(stderrStream)) {
       onStderr?.(chunk);
     }
   })();
@@ -199,29 +197,25 @@ export async function spawnEngine(
   return {
     url: actualUrl,
     token,
-    pid: proc.pid,
+    pid: proc.pid ?? 0,
   };
 }
 
 /**
- * Read lines from a ReadableStream.
+ * Read lines from a Node.js Readable stream.
  */
-async function* readLines(reader: ReadableStreamDefaultReader<Uint8Array>) {
+async function* readLines(stream: NodeJS.ReadableStream) {
   let buffer = "";
   const decoder = new TextDecoder();
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) {
-      if (buffer) yield buffer;
-      break;
-    }
-    buffer += decoder.decode(value, { stream: true });
+  for await (const chunk of stream) {
+    buffer += decoder.decode(chunk as Uint8Array, { stream: true });
     const lines = buffer.split("\n");
     buffer = lines.pop() ?? "";
     for (const line of lines) {
       yield line;
     }
   }
+  if (buffer) yield buffer;
 }
 
 /**

@@ -11,8 +11,7 @@
     "resolveJsonModule": true,
     "noEmit": true,
     "types": [
-      "node",
-      "bun"
+      "node"
     ]
   },
   "include": [
