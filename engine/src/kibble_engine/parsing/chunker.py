@@ -37,6 +37,7 @@ from kibble_engine.parsing.identifiers import symbol_terms
 from kibble_engine.parsing.languages import LanguageSpec, language_for_path
 from kibble_engine.parsing.models import ChunkSpec, ParsedFile, SymbolSpec
 from kibble_engine.parsing.nodes import SyntaxNode
+from kibble_engine.store.models import EdgeRecord
 
 log = logging.getLogger(__name__)
 
@@ -67,6 +68,7 @@ class _Unit:
     syms: list[_Sym] = field(default_factory=list)
     names: list[str] = field(default_factory=list)
     part: tuple[int, int] | None = None
+    edges: list[tuple[str, str, str]] = field(default_factory=list)
 
     @property
     def size(self) -> int:
@@ -200,6 +202,8 @@ def _units_for_node(ctx: _Ctx, node: SyntaxNode, start: int, parent: str | None)
         return _class_units(ctx, node, inner, start, parent, name, syms)
 
     unit = _Unit(start, end, kind, name, parent, syms, [name] if name else [])
+    if ctx.spec.edges is not None and name:
+        unit.edges = [(name, kind, target) for kind, target in ctx.spec.edges(node, ctx.source)]
     return _fit(ctx, unit, node)
 
 
@@ -220,12 +224,28 @@ def _class_units(
 
     if end - start <= ctx.max_chars:
         member_syms = _member_symbols(ctx, members, qualified)
-        return [_Unit(start, end, "class", name, parent, syms + member_syms, names)]
+        unit = _Unit(start, end, "class", name, parent, syms + member_syms, names)
+        if ctx.spec.edges is not None and name:
+            unit.edges = [(name, kind, target) for kind, target in ctx.spec.edges(node, ctx.source)]
+            member_name_by_node = {
+                id(m): s.name for m, s in zip(members, member_syms, strict=False)
+            }
+            for member in members:
+                if member.type in ctx.spec.comment_types:
+                    continue
+                member_name = member_name_by_node.get(id(member))
+                if member_name is None:
+                    continue
+                for kind, target in ctx.spec.edges(member, ctx.source):
+                    unit.edges.append((member_name, kind, target))
+        return [unit]
 
     member_units = _build_units(ctx, members, qualified)
     _absorb_separators(ctx, member_units, end)
     header_end = member_units[0].start if member_units else end
     header = _Unit(start, header_end, "class", name, parent, syms, names)
+    if ctx.spec.edges is not None and name:
+        header.edges = [(name, kind, target) for kind, target in ctx.spec.edges(node, ctx.source)]
     result = _fit(ctx, header, None)
     result.extend(member_units)
     if member_units and member_units[-1].end < end:
@@ -292,6 +312,7 @@ def _fit(ctx: _Ctx, unit: _Unit, node: SyntaxNode | None) -> list[_Unit]:
                 unit.syms if first else [],
                 unit.names if first else [],
                 (i + 1, len(ranges)) if len(ranges) > 1 else None,
+                unit.edges if first else [],
             )
         )
     return parts
@@ -380,10 +401,21 @@ def _combine(units: Sequence[_Unit]) -> _Unit:
     kind = "text" if all(u.kind == "text" for u in units) else "block"
     names: list[str] = []
     syms: list[_Sym] = []
+    edges: list[tuple[str, str, str]] = []
     for u in units:
         names.extend(u.names)
         syms.extend(u.syms)
-    return _Unit(units[0].start, units[-1].end, kind, None, units[0].parent, syms, names)
+        edges.extend(u.edges)
+    return _Unit(
+        units[0].start,
+        units[-1].end,
+        kind,
+        None,
+        units[0].parent,
+        syms,
+        names,
+        edges=edges,
+    )
 
 
 # -------------------------------------------------------------------- emitting
@@ -439,7 +471,26 @@ def _emit(
                     sym.parent,
                 )
             )
-    return ParsedFile(language, chunks, symbols, has_errors, used_fallback)
+    return ParsedFile(
+        language, chunks, symbols, _resolve_edges(units, symbols), has_errors, used_fallback
+    )
+
+
+def _resolve_edges(units: Sequence[_Unit], symbols: list[SymbolSpec]) -> list[EdgeRecord]:
+    """Resolve unit-level edge names to symbol indices in the symbols list."""
+    name_to_index: dict[str, int] = {}
+    for i, sym in enumerate(symbols):
+        if sym.name not in name_to_index:
+            name_to_index[sym.name] = i
+
+    edges: list[EdgeRecord] = []
+    for unit in units:
+        for source_name, kind, target_name in unit.edges:
+            if source_name not in name_to_index:
+                continue
+            source_index = name_to_index[source_name]
+            edges.append(EdgeRecord(source_index, kind, target_name))
+    return edges
 
 
 _NAMED_KINDS = frozenset(

@@ -50,6 +50,7 @@ class LanguageSpec:
     unwrap: Callable[[SyntaxNode], SyntaxNode]
     describe: Callable[[SyntaxNode, bytes], Described | None]
     members: Callable[[SyntaxNode], Sequence[SyntaxNode]]
+    edges: Callable[[SyntaxNode, bytes], list[tuple[str, str]]] | None = None
 
 
 def node_text(node: SyntaxNode, source: bytes) -> str:
@@ -116,6 +117,70 @@ def _js_members(node: SyntaxNode) -> Sequence[SyntaxNode]:
     return [c for c in body.children if c.type not in _JS_PUNCTUATION]
 
 
+def _js_call_target(func_node: SyntaxNode, source: bytes) -> str | None:
+    """Extract the call target name from a call_expression's `function` field."""
+    if func_node.type == "identifier":
+        return node_text(func_node, source)
+    if func_node.type == "property_access_expression":
+        prop = func_node.child_by_field_name("property")
+        if prop is not None:
+            return node_text(prop, source)
+    return None
+
+
+def _js_call_edges(node: SyntaxNode, source: bytes) -> list[tuple[str, str]]:
+    """Find call expressions within `node`, returning ("calls", target_name) edges.
+
+    Skips nested definitions — they are processed as separate units and collect
+    their own edges.
+    """
+    edges: list[tuple[str, str]] = []
+    if node.type == "call_expression":
+        func = node.child_by_field_name("function")
+        if func is not None:
+            name = _js_call_target(func, source)
+            if name:
+                edges.append(("calls", name))
+    for child in node.children:
+        if child.type in (
+            "function_declaration",
+            "function_expression",
+            "arrow_function",
+            "method_definition",
+            "class_declaration",
+        ):
+            continue
+        edges.extend(_js_call_edges(child, source))
+    return edges
+
+
+def _js_edges(node: SyntaxNode, source: bytes) -> list[tuple[str, str]]:
+    """Extract edges from a TS/JS definition node.
+
+    Does not descend into nested definitions (they collect their own edges).
+    """
+    edges: list[tuple[str, str]] = []
+    t = node.type
+
+    if t in (
+        "function_declaration",
+        "function_expression",
+        "arrow_function",
+        "method_definition",
+    ):
+        body = node.child_by_field_name("body")
+        if body is not None:
+            edges.extend(_js_call_edges(body, source))
+    elif t == "class_declaration":
+        for child in node.children:
+            if child.type in ("class_heritage", "heritage_clause"):
+                for token in child.children:
+                    if token.type in ("identifier", "type_identifier"):
+                        edges.append(("inherits", node_text(token, source)))
+
+    return edges
+
+
 # ------------------------------------------------------------------------- Python
 
 
@@ -147,6 +212,59 @@ def _py_describe(node: SyntaxNode, source: bytes) -> Described | None:
 def _py_members(node: SyntaxNode) -> Sequence[SyntaxNode]:
     body = node.child_by_field_name("body")
     return list(body.children) if body is not None else []
+
+
+def _py_call_target(func_node: SyntaxNode, source: bytes) -> str | None:
+    """Extract the call target name from a call's `func` field."""
+    if func_node.type == "identifier":
+        return node_text(func_node, source)
+    if func_node.type == "attribute":
+        attr = func_node.child_by_field_name("attr")
+        if attr is not None:
+            return node_text(attr, source)
+    return None
+
+
+def _py_call_edges(node: SyntaxNode, source: bytes) -> list[tuple[str, str]]:
+    """Find call expressions within `node`, returning ("calls", target_name) edges.
+
+    Skips nested function/class definitions — they are processed as separate
+    units and collect their own edges.
+    """
+    edges: list[tuple[str, str]] = []
+    if node.type == "call":
+        func = node.child_by_field_name("func")
+        if func is not None:
+            name = _py_call_target(func, source)
+            if name:
+                edges.append(("calls", name))
+    for child in node.children:
+        if child.type in ("function_definition", "class_definition"):
+            continue
+        edges.extend(_py_call_edges(child, source))
+    return edges
+
+
+def _py_edges(node: SyntaxNode, source: bytes) -> list[tuple[str, str]]:
+    """Extract edges from a Python definition node.
+
+    Does not descend into nested definitions (they collect their own edges).
+    """
+    edges: list[tuple[str, str]] = []
+    t = node.type
+
+    if t == "function_definition":
+        body = node.child_by_field_name("body")
+        if body is not None:
+            edges.extend(_py_call_edges(body, source))
+    elif t == "class_definition":
+        bases = node.child_by_field_name("bases")
+        if bases is not None:
+            for base in bases.children:
+                if base.type == "identifier":
+                    edges.append(("inherits", node_text(base, source)))
+
+    return edges
 
 
 # ----------------------------------------------------------------------- loaders
@@ -191,8 +309,11 @@ LANGUAGES: tuple[LanguageSpec, ...] = (
         _js_unwrap,
         _js_describe,
         _js_members,
+        _js_edges,
     ),
-    LanguageSpec("tsx", (".tsx",), _load_tsx, _COMMENTS, _js_unwrap, _js_describe, _js_members),
+    LanguageSpec(
+        "tsx", (".tsx",), _load_tsx, _COMMENTS, _js_unwrap, _js_describe, _js_members, _js_edges
+    ),
     LanguageSpec(
         "javascript",
         (".js", ".jsx", ".mjs", ".cjs"),
@@ -201,9 +322,17 @@ LANGUAGES: tuple[LanguageSpec, ...] = (
         _js_unwrap,
         _js_describe,
         _js_members,
+        _js_edges,
     ),
     LanguageSpec(
-        "python", (".py", ".pyi"), _load_python, _COMMENTS, _py_unwrap, _py_describe, _py_members
+        "python",
+        (".py", ".pyi"),
+        _load_python,
+        _COMMENTS,
+        _py_unwrap,
+        _py_describe,
+        _py_members,
+        _py_edges,
     ),
 )
 

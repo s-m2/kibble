@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+from kibble_engine.store.models import EdgeRecord
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,5 +39,6 @@ class ParsedFile:
     language: str
     chunks: list[ChunkSpec]
     symbols: list[SymbolSpec]
+    edges: list[EdgeRecord] = field(default_factory=list)
     has_syntax_errors: bool = False
     used_fallback: bool = False

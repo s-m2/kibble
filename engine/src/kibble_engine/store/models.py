@@ -59,6 +59,19 @@ class EdgeRecord:
 
 
 @dataclass(frozen=True, slots=True)
+class EdgeSpec:
+    """An outgoing edge from a symbol, before symbol indices are resolved.
+
+    `source_name` is the defining symbol's name; resolved to `source_index`
+    (position in `ParsedFile.symbols`) by the chunker's `_emit()`.
+    """
+
+    source_name: str
+    kind: str
+    target_name: str
+
+
+@dataclass(frozen=True, slots=True)
 class FileState:
     """What the manifest remembers about a file (for the stat sweep).
 
