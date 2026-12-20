@@ -77,7 +77,8 @@ when asking about:
 - "What calls Z?" (cross-file usage)
 - "What changed recently?" (freshness-aware search)
 
-Available tools: `search`, `index`, `index_status`, `index_list`, `status`.
+Available tools: `search`, `index`, `index_status`, `index_list`, `status`,
+`find_callers`, `get_dependencies`, `impact_of_change`.
 
 ## Definition of done
 
