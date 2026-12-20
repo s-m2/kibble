@@ -120,7 +120,16 @@ def main():
     print("## Per-Kind Breakdown")
     print()
 
-    for kind in ["natural", "identifier", "usage", "cross-file", "config"]:
+    for kind in [
+        "natural",
+        "identifier",
+        "usage",
+        "cross-file",
+        "config",
+        "caller",
+        "dependency",
+        "impact",
+    ]:
         kind_results = by_kind[kind]
         if not kind_results:
             continue

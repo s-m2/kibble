@@ -245,3 +245,52 @@ kind   = "config"
 query  = "how are database migrations created and applied with node-pg-migrate?"
 expect = ["migrate.config.js", "package.json", "database/migrations/"]
 note   = "Migration commands in package.json, config in migrate.config.js"
+
+[[question]]
+id     = "q036"
+kind   = "caller"
+query  = "generateAccessToken"
+expect = ["src/routes/auth.js"]
+note   = "JWT generation called from auth routes"
+
+[[question]]
+id     = "q037"
+kind   = "caller"
+query  = "sendMagicLink"
+expect = ["src/routes/auth.js"]
+note   = "Magic link sending called from auth routes"
+
+[[question]]
+id     = "q038"
+kind   = "caller"
+query  = "authenticateToken"
+expect = ["src/routes/auth.js", "src/routes/burners.js"]
+note   = "Auth middleware applied to auth and burners routes"
+
+[[question]]
+id     = "q039"
+kind   = "caller"
+query  = "createUsersModule"
+expect = ["src/db/users.js"]
+note   = "Factory function exported from users module"
+
+[[question]]
+id     = "q040"
+kind   = "impact"
+query  = "generateAccessToken"
+expect = ["src/routes/auth.js"]
+note   = "Changing token generation affects auth routes"
+
+[[question]]
+id     = "q041"
+kind   = "impact"
+query  = "authenticateToken"
+expect = ["src/routes/auth.js", "src/routes/burners.js"]
+note   = "Changing auth middleware affects auth and burners routes"
+
+[[question]]
+id     = "q042"
+kind   = "impact"
+query  = "sendMagicLink"
+expect = ["src/routes/auth.js"]
+note   = "Changing magic link sending affects auth routes"

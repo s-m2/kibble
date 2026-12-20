@@ -21,6 +21,7 @@ from typing import Any
 # Add engine to path
 sys.path.insert(0, str(Path(__file__).parent.parent / "engine" / "src"))
 
+from kibble_engine.core.graph import find_callers, get_dependencies, impact_of_change
 from kibble_engine.core.search import SearchConfig
 from kibble_engine.core.session import open_session
 
@@ -94,6 +95,11 @@ def make_configs() -> list[tuple[str, SearchConfig]]:
     for k in (20, 60, 200):
         configs.append((f"hybrid-rrf_k_{k}", SearchConfig(mode="hybrid", rrf_k=k)))
 
+    # Graph retrieval configs
+    configs.append(("graph-callers", SearchConfig(mode="graph", max_depth=3, max_nodes=100)))
+    configs.append(("graph-dependencies", SearchConfig(mode="graph", max_depth=3, max_nodes=100)))
+    configs.append(("graph-impact", SearchConfig(mode="graph", max_depth=3, max_nodes=100)))
+
     return configs
 
 
@@ -120,32 +126,95 @@ def run_eval(
         for q in questions:
             print(f"\nQuery {q.id} ({q.kind}): {q.query[:60]}...")
             for config_name, config in configs:
-                response = searcher.search(q.query, config=config, fresh=False)
+                if config.mode == "graph":
+                    if q.kind == "caller":
+                        result = find_callers(
+                            session.store,
+                            q.query,
+                            max_depth=config.max_depth,
+                            max_nodes=config.max_nodes,
+                        )
+                    elif q.kind == "dependency":
+                        result = get_dependencies(
+                            session.store,
+                            q.query,
+                            max_depth=config.max_depth,
+                            max_nodes=config.max_nodes,
+                        )
+                    elif q.kind == "impact":
+                        result = impact_of_change(
+                            session.store,
+                            q.query,
+                            max_depth=config.max_depth,
+                            max_nodes=config.max_nodes,
+                        )
+                    else:
+                        raise ValueError(
+                            f"Unknown graph question kind: {q.kind} "
+                            f"(expected caller/dependency/impact)"
+                        )
 
-                hit_dicts = [h.to_dict() for h in response.hits]
+                    hit_dicts = [
+                        {
+                            "path": n.symbol.file_path,
+                            "symbol": n.symbol.name,
+                            "kind": n.symbol.kind,
+                            "depth": n.depth,
+                            "via": n.via,
+                        }
+                        for n in result.nodes
+                    ]
+                    timings_ms = {}
+                    degraded = []
+                    weights = (1.0, 1.0)
+                    query_shape = "graph"
+                    keyword_query = ""
 
-                results.append(
-                    EvalResult(
-                        question_id=q.id,
-                        query=q.query,
-                        kind=q.kind,
-                        config_name=config_name,
-                        config=config.__dict__,
-                        hits=hit_dicts,
-                        timings_ms=response.timings_ms,
-                        degraded=response.degraded,
-                        weights=response.weights,
-                        query_shape=response.shape,
-                        keyword_query=response.keyword_query,
+                    results.append(
+                        EvalResult(
+                            question_id=q.id,
+                            query=q.query,
+                            kind=q.kind,
+                            config_name=config_name,
+                            config=config.__dict__,
+                            hits=hit_dicts,
+                            timings_ms=timings_ms,
+                            degraded=degraded,
+                            weights=weights,
+                            query_shape=query_shape,
+                            keyword_query=keyword_query,
+                        )
                     )
-                )
 
-                top_path = hit_dicts[0]["path"] if hit_dicts else "NONE"
-                total_ms = response.timings_ms.get("total", 0)
-                print(
-                    f"  {config_name:35s} top: {top_path}  "
-                    f"(hits: {len(hit_dicts)}, total_ms: {total_ms:.1f})"
-                )
+                    top_path = hit_dicts[0]["path"] if hit_dicts else "NONE"
+                    print(f"  {config_name:35s} top: {top_path}  (hits: {len(hit_dicts)})")
+                else:
+                    response = searcher.search(q.query, config=config, fresh=False)
+
+                    hit_dicts = [h.to_dict() for h in response.hits]
+
+                    results.append(
+                        EvalResult(
+                            question_id=q.id,
+                            query=q.query,
+                            kind=q.kind,
+                            config_name=config_name,
+                            config=config.__dict__,
+                            hits=hit_dicts,
+                            timings_ms=response.timings_ms,
+                            degraded=response.degraded,
+                            weights=response.weights,
+                            query_shape=response.shape,
+                            keyword_query=response.keyword_query,
+                        )
+                    )
+
+                    top_path = hit_dicts[0]["path"] if hit_dicts else "NONE"
+                    total_ms = response.timings_ms.get("total", 0)
+                    print(
+                        f"  {config_name:35s} top: {top_path}  "
+                        f"(hits: {len(hit_dicts)}, total_ms: {total_ms:.1f})"
+                    )
 
         return results
 

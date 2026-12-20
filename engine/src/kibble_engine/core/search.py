@@ -55,7 +55,7 @@ _TEST_WORDS = frozenset({"test", "tests", "spec", "specs", "pytest", "vitest", "
 _EDGE_PUNCTUATION = "?!,;:()\"'`"
 
 QueryKind = Literal["identifier", "natural", "mixed"]
-Mode = Literal["hybrid", "vector", "keyword"]
+Mode = Literal["hybrid", "vector", "keyword", "graph"]
 
 
 # --------------------------------------------------------------- query analysis
@@ -258,6 +258,8 @@ class SearchConfig:
     tag_weights: Mapping[str, float] = field(default_factory=dict)
     max_per_file: int = 3
     collapse_overlaps: bool = True
+    max_depth: int = 3
+    max_nodes: int = 100
 
 
 # ----------------------------------------------------------------- searcher
