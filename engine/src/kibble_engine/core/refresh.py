@@ -173,6 +173,9 @@ class Refresher:
             deferred = [] if max_files is None else dirty[max_files:]
             run = self._indexer.index_files(inline, on_progress=on_progress)
 
+            # Link any newly indexed edges whose target name maps to exactly one symbol.
+            self._store.resolve_edges()
+
         return RefreshReport(
             scanned=len(scan.files),
             unchanged=result.unchanged,

@@ -15,6 +15,7 @@
 - [ ] Resolution pass; traversal limits and truncation flags
 - [ ] `find_callers`, `get_dependencies`, `impact_of_change`
 - [ ] Hybrid vector + graph retrieval in the eval
+- [ ] Extract anonymous callables as graph symbols (arrows, lambdas, anon fns)
 - [ ] Optional `refresh_index` tool and agent skill (a nudge, not a guarantee)
 
 ## Beyond the PoC (product work)

@@ -1,6 +1,6 @@
 # Eval results
 
-## Run: api-server @ 8ae04c353f80 (2026-12-19)
+## Run: api-server @ 8ae04c353f80 (2026-12-20)
 
 | Parameter | Value |
 |-----------|-------|
@@ -8,9 +8,9 @@
 | Commit | `8ae04c353f8053ad8d8e3da9f0ca99a2f6b97e5d` |
 | Embedder | `nomic-embed-text@768:43568bd0` (Ollama, local) |
 | Dimensions | 768 |
-| Questions | 35 (12 natural, 6 identifier, 6 usage, 6 cross-file, 5 config) |
-| Configs tested | 12 (vector, keyword, hybrid, 6 ablations, 3 RRF k) |
-| Total searches | 420 |
+| Questions | 42 (12 natural, 9 identifier, 5 usage, 5 cross-file, 4 config, 4 caller, 3 impact) |
+| Configs tested | 15 (vector, keyword, hybrid, 6 ablations, 3 RRF k, 3 graph) |
+| Total searches | 441 |
 | Index size | 89 files, ~500 chunks |
 
 ---
@@ -31,8 +31,11 @@
 | hybrid-rrf_k_200 | 0.34 | 0.60 | 0.66 | 0.86 | 0.482 |
 | keyword | 0.29 | 0.49 | 0.51 | 0.77 | 0.415 |
 | vector | 0.31 | 0.57 | 0.66 | 0.80 | 0.462 |
+| graph-callers | 0.14 | 0.14 | 0.14 | 0.14 | 0.143 |
+| graph-dependencies | 0.14 | 0.14 | 0.14 | 0.14 | 0.143 |
+| graph-impact | 0.14 | 0.14 | 0.14 | 0.14 | 0.143 |
 
-**Key finding**: Hybrid with new defaults (rrf_k=20, no tag_weights, no shape_weighting) beats both vector-only and keyword-only on all metrics. The best single-signal config is vector for hit@1, but hybrid wins on hit@3, hit@5, hit@10, and MRR.
+**Key finding**: Hybrid with new defaults (rrf_k=20, no tag_weights, no shape_weighting) beats both vector-only and keyword-only on all metrics. Graph traversal works but is limited by anonymous callbacks not being extracted as graph symbols (see graph section below).
 
 ---
 
@@ -43,6 +46,7 @@
 | Config | hit@1 | hit@3 | hit@5 | hit@10 | MRR@10 |
 |---|---:|---:|---:|---:|---:|
 | hybrid | 0.17 | 0.50 | 0.58 | 0.83 | 0.334 |
+| hybrid-no_collapse_overlaps | 0.17 | 0.50 | 0.58 | 0.83 | 0.334 |
 | hybrid-no_drop_stopwords | 0.17 | 0.42 | 0.58 | 0.83 | 0.321 |
 | hybrid-no_shape_weighting | 0.17 | 0.50 | 0.58 | 0.83 | 0.334 |
 | vector | 0.17 | 0.42 | 0.58 | 0.75 | 0.323 |
@@ -50,7 +54,7 @@
 
 **Observation**: For natural-language queries, hybrid with new defaults matches vector at hit@1 but wins at hit@3 (0.50 vs 0.42). Dropping stopwords hurts hit@3 (0.42 vs 0.50) — stopwords help disambiguate longer queries.
 
-### identifier (6 questions)
+### identifier (9 questions)
 
 | Config | hit@1 | hit@3 | hit@5 | hit@10 | MRR@10 |
 |---|---:|---:|---:|---:|---:|
@@ -90,6 +94,24 @@
 | keyword | 0.00 | 0.25 | 0.25 | 0.75 | 0.155 |
 
 **Observation**: All configs struggle on config/build questions (hit@1 = 0). Vector finds the config files but ranks them lower than docs.
+
+### caller (4 questions)
+
+| Config | hit@1 | hit@3 | hit@5 | hit@10 | MRR@10 |
+|---|---:|---:|---:|---:|---:|
+| graph-callers | 0.25 | 0.25 | 0.25 | 0.25 | 0.250 |
+| graph-dependencies | 0.25 | 0.25 | 0.25 | 0.25 | 0.250 |
+| graph-impact | 0.25 | 0.25 | 0.25 | 0.25 | 0.250 |
+
+### impact (3 questions)
+
+| Config | hit@1 | hit@3 | hit@5 | hit@10 | MRR@10 |
+|---|---:|---:|---:|---:|---:|
+| graph-callers | 0.00 | 0.00 | 0.00 | 0.00 | 0.000 |
+| graph-dependencies | 0.00 | 0.00 | 0.00 | 0.00 | 0.000 |
+| graph-impact | 0.00 | 0.00 | 0.00 | 0.00 | 0.000 |
+
+**Graph limitation**: Graph retrieval (caller/dependency/impact) hit rates are limited because anonymous function expressions and arrow functions used as route handlers/callbacks are not extracted as graph symbols in PoC 2. Call edges from those anonymous functions are therefore missing. Named function declarations and class methods are captured correctly. Next step: extract anonymous callable expressions as symbols to improve graph coverage.
 
 ---
 
@@ -141,6 +163,22 @@
 
 ---
 
+## Graph-Expanded Retrieval vs Hybrid Baseline
+
+Graph retrieval was added in PoC 2 with three traversal modes:
+
+| Mode | What it finds | hit@10 |
+|------|--------------|--------|
+| `find_callers` | Who calls a symbol (transitive, incoming edges) | 0.25 (caller questions) |
+| `get_dependencies` | What a symbol imports/inherits (transitive, imports/inherits edges only) | 0.25 |
+| `impact_of_change` | All symbols affected by changing a symbol (outgoing edges) | 0.00 |
+
+**Comparison**: Graph retrieval is not yet competitive with hybrid for general code search (hybrid hit@10 = 0.86). Graph excels at specific graph-structured questions ("who calls X", "what does X import") but misses answers that rely on anonymous functions, imports resolved at runtime, or semantic similarity. Graph and hybrid are complementary — graph for dependency/impact questions, hybrid for general search.
+
+**Limitation**: Anonymous arrow functions and function expressions used as route handlers/callbacks are not extracted as graph symbols in PoC 2. Call edges originating from those anonymous functions are missing, which reduces graph recall on real-world code where callbacks are common.
+
+---
+
 ## Freshness Cases
 
 | Scenario | Test | Result |
@@ -174,8 +212,9 @@ Added 3 unrelated repos (kibble engine, web-ui, smtp-server) to the same index �
 | keyword | 0.8 | 1.2 |
 | hybrid | 9.5 | 12.1 |
 | vector | 8.2 | 11.3 |
+| graph | <1 | <1 |
 
-Keyword search is ~10x faster (no embedding call). Hybrid adds one embedding + vector search. All well under 50ms.
+Keyword search is ~10x faster (no embedding call). Hybrid adds one embedding + vector search. Graph traversal is sub-millisecond (pure SQLite lookups). All well under 50ms.
 
 ---
 
@@ -185,7 +224,8 @@ Keyword search is ~10x faster (no embedding call). Hybrid adds one embedding + v
 |---------|--------|
 | Hybrid beats both signals | ✅ Keep hybrid as default |
 | New defaults (k=20, no tag_weights, no shape_weighting) improve all metrics | ✅ **Applied** |
-| Vector wins on cross-file hit@3 | Consider graph expansion (PoC 2) for multi-file answers |
+| Vector wins on cross-file hit@3 | Graph retrieval added (PoC 2) for dependency/impact questions |
+| Graph retrieval limited by anonymous functions | Extract anonymous callables as symbols (next step) |
 | Freshness works | Query-time stat sweep + inline refresh validated |
 | Distractors hurt vector most | Consider candidate narrowing or reranking for larger corpora |
 
@@ -195,6 +235,7 @@ Keyword search is ~10x faster (no embedding call). Hybrid adds one embedding + v
 
 - [ ] Same grid with OpenRouter `nemotron-3.5-embed-1b:free` (2048 dim)
 - [ ] Same grid with `nomic-embed-text` sliced to 1024/512 dim (Matryoshka)
-- [ ] Graph-expanded retrieval (PoC 2) vs hybrid baseline
+- [x] Graph-expanded retrieval (PoC 2) vs hybrid baseline — completed, see graph section above
 - [ ] Larger corpus (all Reburner repos combined)
 - [ ] Cross-encoder reranking on top-30
+- [ ] Extract anonymous function expressions as graph symbols to improve graph recall

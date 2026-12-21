@@ -31,7 +31,7 @@ from kibble_engine.hashing import sha256_bytes_hex
 from kibble_engine.parsing import DEFAULT_MAX_CHARS, DEFAULT_MIN_CHARS, chunk_file
 from kibble_engine.parsing.models import ParsedFile
 from kibble_engine.store.base import Store
-from kibble_engine.store.models import ChunkRecord, FileRecord, SymbolRecord
+from kibble_engine.store.models import ChunkRecord, EdgeRecord, FileRecord, SymbolRecord
 
 log = logging.getLogger(__name__)
 
@@ -267,6 +267,7 @@ class Indexer:
         """
         chunks: list[ChunkRecord] = []
         symbols: list[SymbolRecord] = []
+        edges: list[EdgeRecord] = []
         embedded = cached = 0
         if prepared.parsed is not None:
             for spec in prepared.parsed.chunks:
@@ -294,8 +295,9 @@ class Indexer:
                 SymbolRecord(s.name, s.kind, s.start_line, s.end_line, s.chunk_index)
                 for s in prepared.parsed.symbols
             ]
+            edges = list(prepared.parsed.edges)
         try:
-            self._store.replace_file(prepared.record, chunks, symbols)
+            self._store.replace_file(prepared.record, chunks, symbols, edges)
         except Exception as exc:
             log.exception("could not store %s", prepared.scanned.path)
             run.failed.append((prepared.scanned.path, f"store error: {exc}"))

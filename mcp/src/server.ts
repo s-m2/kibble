@@ -31,6 +31,12 @@ const StatusToolSchema = z.object({
   config: z.string().optional().describe("Embedder config TOML path"),
 });
 
+const GraphToolSchema = z.object({
+  symbol: z.string().min(1).max(200).describe("Symbol name to traverse (function, class, etc.)"),
+  max_depth: z.number().int().min(1).max(10).default(3).describe("Maximum traversal depth"),
+  max_nodes: z.number().int().min(1).max(10000).default(100).describe("Maximum nodes to visit"),
+});
+
 const Tools: Tool[] = [
   {
     name: "search",
@@ -97,6 +103,48 @@ const Tools: Tool[] = [
       required: ["repo"],
     },
   },
+  {
+    name: "find_callers",
+    description:
+      "Find transitive callers of a symbol (who calls it, and who calls them). Follows incoming call edges up to max_depth hops.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        symbol: { type: "string", description: "Symbol name to traverse" },
+        max_depth: { type: "number", minimum: 1, maximum: 10, default: 3 },
+        max_nodes: { type: "number", minimum: 1, maximum: 10000, default: 100 },
+      },
+      required: ["symbol"],
+    },
+  },
+  {
+    name: "get_dependencies",
+    description:
+      "Find transitive dependencies of a symbol (what it imports or inherits from). Follows outgoing import/inheritance edges only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        symbol: { type: "string", description: "Symbol name to traverse" },
+        max_depth: { type: "number", minimum: 1, maximum: 10, default: 3 },
+        max_nodes: { type: "number", minimum: 1, maximum: 10000, default: 100 },
+      },
+      required: ["symbol"],
+    },
+  },
+  {
+    name: "impact_of_change",
+    description:
+      "Find all symbols affected by changing a symbol (callers + dependents). Follows outgoing edges of any kind up to max_depth hops.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        symbol: { type: "string", description: "Symbol name to traverse" },
+        max_depth: { type: "number", minimum: 1, maximum: 10, default: 3 },
+        max_nodes: { type: "number", minimum: 1, maximum: 10000, default: 100 },
+      },
+      required: ["symbol"],
+    },
+  },
 ];
 
 // ============================================================================
@@ -153,6 +201,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         return await handleIndexList(args);
       case "status":
         return await handleStatus(args);
+      case "find_callers":
+        return await handleFindCallers(args);
+      case "get_dependencies":
+        return await handleGetDependencies(args);
+      case "impact_of_change":
+        return await handleImpactOfChange(args);
       default:
         throw new Error(`Unknown tool: ${name}`);
     }
@@ -279,6 +333,114 @@ async function handleStatus(args: unknown) {
       },
     ],
   };
+}
+
+async function handleFindCallers(args: unknown) {
+  const parsed = GraphToolSchema.parse(args);
+  ensureClient();
+
+  const response = await state.client!.findCallers(
+    parsed.symbol,
+    parsed.max_depth,
+    parsed.max_nodes,
+  );
+
+  const lines = [
+    `Graph: callers of "${response.root}"`,
+    `Truncated: ${response.truncated}`,
+    `Max depth: ${response.max_depth}, Max nodes: ${response.max_nodes}`,
+    "",
+    "Nodes:",
+  ];
+
+  for (let i = 0; i < response.nodes.length; i++) {
+    const n = response.nodes[i]!;
+    const loc = `${n.file_path}:${n.start_line}-${n.end_line}`;
+    const via = n.via ? ` via ${n.via}` : "";
+    lines.push(`${i + 1}. ${n.symbol} (${n.kind})  ${loc}  depth=${n.depth}${via}`);
+  }
+
+  lines.push("");
+  lines.push("Edges:");
+
+  for (let i = 0; i < response.edges.length; i++) {
+    const e = response.edges[i]!;
+    lines.push(`${i + 1}. ${e.source} --${e.kind}--> ${e.target}`);
+  }
+
+  return { content: [{ type: "text", text: lines.join("\n") }] };
+}
+
+async function handleGetDependencies(args: unknown) {
+  const parsed = GraphToolSchema.parse(args);
+  ensureClient();
+
+  const response = await state.client!.getDependencies(
+    parsed.symbol,
+    parsed.max_depth,
+    parsed.max_nodes,
+  );
+
+  const lines = [
+    `Graph: dependencies of "${response.root}"`,
+    `Truncated: ${response.truncated}`,
+    `Max depth: ${response.max_depth}, Max nodes: ${response.max_nodes}`,
+    "",
+    "Nodes:",
+  ];
+
+  for (let i = 0; i < response.nodes.length; i++) {
+    const n = response.nodes[i]!;
+    const loc = `${n.file_path}:${n.start_line}-${n.end_line}`;
+    const via = n.via ? ` via ${n.via}` : "";
+    lines.push(`${i + 1}. ${n.symbol} (${n.kind})  ${loc}  depth=${n.depth}${via}`);
+  }
+
+  lines.push("");
+  lines.push("Edges:");
+
+  for (let i = 0; i < response.edges.length; i++) {
+    const e = response.edges[i]!;
+    lines.push(`${i + 1}. ${e.source} --${e.kind}--> ${e.target}`);
+  }
+
+  return { content: [{ type: "text", text: lines.join("\n") }] };
+}
+
+async function handleImpactOfChange(args: unknown) {
+  const parsed = GraphToolSchema.parse(args);
+  ensureClient();
+
+  const response = await state.client!.impactOfChange(
+    parsed.symbol,
+    parsed.max_depth,
+    parsed.max_nodes,
+  );
+
+  const lines = [
+    `Graph: impact of changing "${response.root}"`,
+    `Truncated: ${response.truncated}`,
+    `Max depth: ${response.max_depth}, Max nodes: ${response.max_nodes}`,
+    "",
+    "Nodes:",
+  ];
+
+  for (let i = 0; i < response.nodes.length; i++) {
+    const n = response.nodes[i]!;
+    const loc = `${n.file_path}:${n.start_line}-${n.end_line}`;
+    const via = n.via ? ` via ${n.via}` : "";
+    lines.push(`${i + 1}. ${n.symbol} (${n.kind})  ${loc}  depth=${n.depth}${via}`);
+  }
+
+  lines.push("");
+  lines.push("Edges:");
+
+  for (let i = 0; i < response.edges.length; i++) {
+    const e = response.edges[i]!;
+    lines.push(`${i + 1}. ${e.source} --${e.kind}--> ${e.target}`);
+  }
+
+  return { content: [{ type: "text", text: lines.join("\n") }] };
 }
 
 // ============================================================================
