@@ -642,7 +642,7 @@
   },
   "info": {
     "title": "Kibble engine",
-    "version": "1.0.0a0"
+    "version": "1.0.0a1"
   },
   "openapi": "3.1.0",
   "paths": {
