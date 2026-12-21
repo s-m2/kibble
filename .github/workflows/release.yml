@@ -83,8 +83,26 @@ jobs:
       # ------------------------------------------------------------------
       - name: Smoke test kibble-engine from PyPI
         run: |
-          uvx --from kibble-engine==${{ steps.versions.outputs.engine_version }} kibble-engine version
+          # Retry: PyPI can take up to a minute to index a newly published version.
+          for i in $(seq 1 5); do
+            if uvx --from "kibble-engine==${{ steps.versions.outputs.engine_version }}" kibble-engine version; then
+              exit 0
+            fi
+            echo "PyPI not yet indexed kibble-engine==${{ steps.versions.outputs.engine_version }}, retrying in 10s (attempt $i/5)..."
+            sleep 10
+          done
+          echo "Failed to resolve kibble-engine==${{ steps.versions.outputs.engine_version }} from PyPI after 5 retries." >&2
+          exit 1
 
       - name: Smoke test @kibble-ai/mcp from npm
         run: |
-          npx @kibble-ai/mcp@${{ steps.versions.outputs.mcp_version }} --help || true
+          # Retry: npm registry can take a moment to index a newly published version.
+          for i in $(seq 1 5); do
+            if npx "@kibble-ai/mcp@${{ steps.versions.outputs.mcp_version }}" --help; then
+              exit 0
+            fi
+            echo "npm not yet indexed @kibble-ai/mcp@${{ steps.versions.outputs.mcp_version }}, retrying in 10s (attempt $i/5)..."
+            sleep 10
+          done
+          echo "Failed to resolve @kibble-ai/mcp@${{ steps.versions.outputs.mcp_version }} from npm after 5 retries." >&2
+          exit 1
