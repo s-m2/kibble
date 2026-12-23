@@ -128,6 +128,31 @@ def _rowid(cursor: sqlite3.Cursor) -> int:
     return cursor.lastrowid
 
 
+_JS_TS_LANGS = frozenset(
+    {"typescript", "tsx", "javascript", "ts", "js", "jsx", "mts", "cts", "mjs", "cjs"}
+)
+_PY_LANGS = frozenset({"python", "py", "pyi"})
+
+
+def _lang_family(language: str | None) -> str | None:
+    if not language:
+        return None
+    low = language.lower()
+    if low in _JS_TS_LANGS:
+        return "js_ts"
+    if low in _PY_LANGS:
+        return "python"
+    return low
+
+
+def _same_lang_family(src_lang: str | None, dst_lang: str | None) -> bool:
+    sf = _lang_family(src_lang)
+    df = _lang_family(dst_lang)
+    if sf is None or df is None:
+        return True
+    return sf == df
+
+
 class SqliteStore:
     """Use `SqliteStore.open(...)`; the constructor is internal."""
 
@@ -602,26 +627,64 @@ class SqliteStore:
         ]
 
     def resolve_edges(self) -> int:
-        """Link edges whose target name maps to exactly one symbol.
+        """Link edges whose target name resolves uniquely in the same file or language family.
 
-        Ambiguous names (two functions called `validate`) stay unresolved; that
-        is the known v1 limitation until a type-aware resolver exists.
+        Priority:
+        1. Unique match in the same source file.
+        2. Unique match in the same language family (JS/TS vs Python).
+        Ambiguous names within the same language family stay unresolved.
         """
         with self._transaction() as conn:
-            cursor = conn.execute(
-                "UPDATE edges SET target_symbol = "
-                "  (SELECT s.id FROM symbols s WHERE s.name = edges.target_name) "
-                "WHERE target_symbol IS NULL "
-                "AND (SELECT COUNT(*) FROM symbols s WHERE s.name = edges.target_name) = 1"
-            )
-            return cursor.rowcount
+            unresolved = conn.execute(
+                "SELECT e.id, e.source_file, e.target_name, sf.language "
+                "FROM edges e "
+                "JOIN files sf ON sf.path = e.source_file "
+                "WHERE e.target_symbol IS NULL"
+            ).fetchall()
+            if not unresolved:
+                return 0
 
-    def get_outgoing(self, symbol: str, limit: int = 50) -> list[CalleeRef]:
+            cand_rows = conn.execute(
+                "SELECT s.id, s.name, s.file_path, f.language "
+                "FROM symbols s "
+                "JOIN files f ON f.path = s.file_path "
+                "WHERE s.name IN ("
+                "  SELECT DISTINCT target_name FROM edges WHERE target_symbol IS NULL"
+                ")"
+            ).fetchall()
+
+            cands_by_name: dict[str, list[tuple[int, str, str | None]]] = {}
+            for sid, sname, fpath, slang in cand_rows:
+                cands_by_name.setdefault(sname, []).append((int(sid), str(fpath), slang))
+
+            updates: list[tuple[int, int]] = []
+            for eid, src_file, target_name, src_lang in unresolved:
+                cands = cands_by_name.get(target_name)
+                if not cands:
+                    continue
+                same_file = [sid for sid, fpath, _ in cands if fpath == src_file]
+                if len(same_file) == 1:
+                    updates.append((same_file[0], int(eid)))
+                    continue
+                same_fam = [sid for sid, _, tlang in cands if _same_lang_family(src_lang, tlang)]
+                if len(same_fam) == 1:
+                    updates.append((same_fam[0], int(eid)))
+
+            if not updates:
+                return 0
+            conn.executemany("UPDATE edges SET target_symbol = ? WHERE id = ?", updates)
+            return len(updates)
+
+    def get_outgoing(
+        self, symbol: str, limit: int = 50, *, source_id: int | None = None
+    ) -> list[CalleeRef]:
         """All outgoing edges from a symbol, of any kind (calls, imports, inherits).
 
         `target` is None when the edge is unresolved (target_symbol is NULL).
         """
         with self._lock:
+            where = "s.id = ?" if source_id is not None else "s.name = ?"
+            param: int | str = source_id if source_id is not None else symbol
             rows = self._conn.execute(
                 "SELECT e.target_name, e.kind AS edge_kind, "
                 "t.id AS tid, t.name AS tname, t.kind AS tkind, t.file_path AS tfile, "
@@ -629,8 +692,8 @@ class SqliteStore:
                 "FROM symbols s "
                 "JOIN edges e ON e.source_symbol = s.id "
                 "LEFT JOIN symbols t ON t.id = e.target_symbol "
-                "WHERE s.name = ? ORDER BY e.id LIMIT ?",
-                (symbol, limit),
+                f"WHERE {where} ORDER BY e.id LIMIT ?",
+                (param, limit),
             ).fetchall()
         return [
             CalleeRef(
@@ -655,6 +718,51 @@ class SqliteStore:
                 (symbol, limit),
             ).fetchall()
         return [SymbolRef(*tuple(r)) for r in rows]
+
+    def get_incoming_edges(
+        self, symbol: str, limit: int = 50, *, target_id: int | None = None
+    ) -> list[tuple[SymbolRef, str]]:
+        """All incoming edges to a symbol paired with edge kind."""
+        with self._lock:
+            if target_id is None:
+                rows = self._conn.execute(
+                    "SELECT s.id, s.name, s.kind, s.file_path, s.start_line, s.end_line, e.kind "
+                    "FROM edges e "
+                    "JOIN symbols s ON s.id = e.source_symbol "
+                    "JOIN files sf ON sf.path = s.file_path "
+                    "WHERE e.target_name = ? "
+                    "ORDER BY CASE WHEN sf.tags LIKE '%test%' THEN 1 ELSE 0 END, "
+                    "s.file_path, s.start_line, e.id LIMIT ?",
+                    (symbol, limit),
+                ).fetchall()
+                return [(SymbolRef(*tuple(r[:6])), str(r[6])) for r in rows]
+
+            trow = self._conn.execute(
+                "SELECT f.language FROM symbols s JOIN files f ON f.path = s.file_path "
+                "WHERE s.id = ?",
+                (target_id,),
+            ).fetchone()
+            target_lang = trow[0] if trow is not None else None
+            rows = self._conn.execute(
+                "SELECT s.id, s.name, s.kind, s.file_path, s.start_line, s.end_line, "
+                "e.kind, e.target_symbol, sf.language "
+                "FROM edges e "
+                "JOIN symbols s ON s.id = e.source_symbol "
+                "JOIN files sf ON sf.path = s.file_path "
+                "WHERE e.target_symbol = ? "
+                "   OR (e.target_symbol IS NULL AND e.target_name = ?) "
+                "ORDER BY CASE WHEN sf.tags LIKE '%test%' THEN 1 ELSE 0 END, "
+                "s.file_path, s.start_line, e.id",
+                (target_id, symbol),
+            ).fetchall()
+        out: list[tuple[SymbolRef, str]] = []
+        for r in rows:
+            if r[7] is None and not _same_lang_family(r[8], target_lang):
+                continue
+            out.append((SymbolRef(*tuple(r[:6])), str(r[6])))
+            if len(out) >= limit:
+                break
+        return out
 
     def get_symbol_by_name(self, name: str) -> SymbolRef | None:
         """Look up a symbol by exact name.

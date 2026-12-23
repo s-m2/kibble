@@ -1,98 +1,120 @@
 # 0014. Anonymous callable symbols for graph traversal
 
-- Status: proposed
+- Status: accepted (revised 2026-12-23)
 - Date: 2026-12-20
 
 ## Context
 
 PoC 2 graph traversal (`find_callers`, `get_dependencies`, `impact_of_change`) only
-traverses named symbols (function declarations, class methods, named `const f = ...`).
-Anonymous function expressions and arrow functions — commonly used as route handlers,
-event callbacks, and higher-order function arguments — are not extracted as graph
-symbols. This means:
+records edges whose source is a named top-level or class-member symbol (`function`,
+`method`, `class`). In Express/Fastify/event-driven codebases, many call sites live inside
+**unparented, module-level anonymous callbacks** passed to registration calls or module
+exports:
 
-- Call edges originating inside anonymous functions are lost
-  (e.g., `app.post('/burners', (req, res) => { createBurner(...) })` — the
-  `createBurner` call edge from the anonymous handler is never recorded)
-- `find_callers` misses callers that go through anonymous wrappers
-- `get_dependencies` misses imports/inherits inside anonymous callbacks
-- `impact_of_change` undercounts affected code
+```js
+// src/routes/auth.js (module scope — no enclosing named function)
+router.post("/dev-login", devLoginLimiter, validateEmail, async (req, res, next) => {
+  const token = generateAccessToken(user);
+});
+```
 
-Eval results confirm the limitation: graph caller hit@10 is 0.25, graph impact
-hit@10 is 0.00, far below hybrid's 0.86.
+Because `router.post(...)` is a top-level `expression_statement` (not a named symbol),
+the chunker creates a `"statements"` unit (`name=None`) and skips edge extraction
+entirely. As a result:
+
+- Call edges originating inside module-level anonymous route handlers/callbacks are lost.
+- `find_callers("generateAccessToken")` and `impact_of_change("generateAccessToken")`
+  miss `src/routes/auth.js`.
+
+Initial PoC 2 eval results (`caller` hit@10 = 0.25, `impact` hit@10 = 0.00) were also
+compounded by extraction/traversal bugs (`impact_of_change` traversing outgoing edges
+only, `chunker.py` passing wrapped `export_statement` / `decorated_definition` nodes,
+`_js_edges` missing `lexical_declaration` and `member_expression`, and `_py_call_edges`
+using wrong tree-sitter field names). Those bugs are tracked separately in
+`languages.py`) and fixed before implementing this ADR.
 
 ## Decision
 
-### Extract anonymous callables as graph symbols
+### 1. Distinguish nested callbacks from module-level anonymous callbacks
 
-Enhance `languages.py` (`_js_describe` and `_py_describe`) to detect anonymous
-callable nodes at definition-body scope:
+- **Inside named functions/methods**: Do **not** mint synthetic `__anon_*` symbols for
+  inline callbacks (`arr.map(x => foo(x))`, `new Promise(r => bar(r))`, Python `lambda`
+  inside `def`). Instead, `_js_call_edges` and `_py_call_edges` descend into those
+  anonymous nodes and attribute their calls directly to the enclosing named symbol.
+  This avoids inflating the symbol table and `max_depth` hop counts for trivial inline
+  closures.
+- **Unparented / module-level callbacks**: Extract synthetic graph symbols **only**
+  when an anonymous callable (`arrow_function`, `function_expression`, `function`,
+  `generator_function` in TS/JS; `lambda` in Python) has **no enclosing named symbol**
+  — e.g., arguments to top-level registration calls (`router.post(...)`, `app.use(...)`,
+  `addEventListener(...)`) or anonymous module exports (`module.exports = () => ...`,
+  `export default () => ...`).
 
-| Language | Node types |
-|----------|-----------|
-| TS/JS | `arrow_function`, `function_expression` without a `name` field |
-| Python | `lambda` expressions |
+### 2. Hook into chunker statement/edge extraction, not `describe()`
 
-For each anonymous callable found directly in a definition body or as a direct
-argument to a registration call (`router.post`, `app.use`, `addEventListener`,
-etc.), generate a synthetic symbol name:
+`LanguageSpec.describe()` (`languages.py`) is only called on top-level AST nodes and
+class members in `chunker.py:_units_for_node()`. A route handler inside
+`router.post('/dev-login', ..., (req, res) => { ... })` sits inside an
+`expression_statement` → `call_expression` → `arguments` → `arrow_function`, which
+`describe()` never visits.
 
-```
-__anon_<line>_<col>_<parent>
-```
+Instead, extend `LanguageSpec` / `chunker.py` for `"statements"` units (or a dedicated
+module-level callback extractor called from `_units_for_node` when `described is None`):
 
-Example: `__anon_67_3_generateAccessToken`
+1. Walk module-level `expression_statement` / `export_statement` subtrees to locate
+   anonymous callables (`arrow_function`, `function_expression`, etc.).
+2. Generate a synthetic symbol record per module-level anonymous callable:
 
-Add these as kind `"function"` symbols so they become graph nodes with
-`chunk_index` pointing to their chunk. Calls inside the anonymous body are
-attributed to that anonymous symbol:
+   ```text
+   __anon_<line>_<col>_<label>
+   ```
 
-```
-__anon_67_3_generateAccessToken --calls--> createBurner
-__anon_67_3_generateAccessToken --calls--> log
-```
+   where `<label>` is derived from the registration call target / route path if
+   available (e.g. `__anon_37_2_router_post`) or the file stem (`__anon_37_2_auth`),
+   with `kind = "function"` and `parent_symbol = None`.
+3. Deduplicate by byte span `(start_byte, end_byte)` so nested anonymous callbacks
+   attribute calls to the innermost anonymous symbol rather than duplicating edges.
+4. Extract call edges from each anonymous callable's body with `source_index` pointing
+   to that synthetic symbol in `ParsedFile.symbols`.
 
-### Attribution rules
+*(Note: Passing a function by reference as middleware, e.g. `router.use(authenticateToken)`
+or `router.get("/rehydrate", authenticateToken, ...)`, is an identifier reference rather
+than a call expression. Capturing those requires a separate `"references"` or middleware
+edge rule and is noted under Consequences / Follow-up.)*
 
-- Anonymous symbols are children of their enclosing named symbol
-  (`parent_symbol` is set to the enclosing function/class name)
-- Edges from nested anonymous functions are attributed to the innermost
-  anonymous symbol, not the parent
-- Anonymous symbols are extracted once per definition; duplicate extraction
-  is prevented by byte-offset dedup
+### 3. User-facing visibility & collapse rules
 
-### User-facing visibility
+Synthetic `__anon_*` symbols exist in SQLite (`symbols` and `edges`) so edge resolution
+and multi-hop BFS work uniformly, but they should not leak raw `__anon_*` identifiers as
+primary user-facing symbols:
 
-Anonymous symbols exist in the graph for edge resolution but are **collapsed in
-MCP tool and HTTP API responses**. Traversal output shows the nearest named
-ancestor instead of `__anon_*`:
-
-- `find_callers("createBurner")` returns `generateAccessToken` (the named
-  parent of the anonymous handler), not `__anon_67_3_generateAccessToken`
-- `get_dependencies` and `impact_of_change` similarly collapse to named
-  ancestors
-
-### Edge cases
-
-| Case | Handling |
-|------|----------|
-| Deeply nested anonymous functions (`() => () => foo()`) | Each level gets its own symbol; BFS `visited` set prevents cycles |
-| Anonymous as module-level export (`module.exports = () => {}`) | Extracted as symbol attached to module |
-| IIFE (`(function() { })()`) | Extracted; internal calls attributed |
-| Recursive anonymous functions | Self-edge; `visited` set prevents infinite traversal |
+- **When a named ancestor exists** (`parent_symbol` is not `None`): collapse to the
+  nearest named ancestor (`parent_symbol`).
+- **When at module scope** (`parent_symbol` is `None`, the common case for route
+  handlers): preserve the node with its `file_path`, `start_line`, `end_line`, and a
+  human-readable synthetic display name (e.g. `router.post('/dev-login')` or
+  `<anonymous>@auth.js:37`), rather than dropping the node or collapsing to `None`.
+- **Edge re-stitching & `max_depth`**: When collapsing intermediate `__anon_*` nodes in
+  `core/graph.py` or API/MCP formatting, re-stitch `source -> __anon -> target` into
+  `source -> target` (so `edges` never reference a hidden node) and avoid counting an
+  anonymous wrapper hop against `max_depth` where possible.
 
 ## Consequences
 
-- Graph recall improves: anonymous callbacks no longer drop call/import edges
-- `SYMBOL_KINDS` unchanged (anonymous functions use kind `"function"`)
-- Graph node count increases ~10–30%; traversal latency stays <2ms
-- `ParsedFile.edges` gains edges with `source_index` pointing to anonymous
-  symbol indices
-- New ADR documents the naming convention and visibility rule
+- **No symbol bloat in functional code**: `.map()`, `.filter()`, and in-function
+  `lambda`s do not create extra rows in `symbols`, while module-level route handlers and
+  callbacks gain full call-graph coverage.
+- **`SYMBOL_KINDS` unchanged**: synthetic nodes use `kind = "function"`.
+- **Module-level route handlers preserve file/line provenance**: `find_callers` and
+  `impact_of_change` return the route file (`src/routes/auth.js`) and exact line range
+  even when there is no enclosing named function.
+- **Middleware references remain separate**: `router.use(authenticateToken)` is an
+  argument identifier, not a `call_expression`; supporting identifier-arg edges is the
+  next logical step if middleware impact recall needs to improve further.
 
 ## Open questions
 
-- Should anonymous symbols be configurable (`[graph] extract_anonymous`)?
-- Should the collapse rule be overridable (`--include-anonymous`)?
-- Does extracting lambdas as symbols create too many nodes in functional-heavy
-  codebases? Measure after implementation.
+- Should module-level anonymous symbols be gated behind `[graph] extract_anonymous = true`?
+- Should MCP/HTTP graph endpoints accept `include_anonymous: bool = false` for debugging?
+- Should top-level `call_expression` arguments that are bare identifiers (like
+  `router.use(authenticateToken)`) also emit `"calls"` or `"uses"` edges?

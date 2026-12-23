@@ -39,6 +39,28 @@ class Described:
     container: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class ModuleCallable:
+    """Module-level anonymous callback or registration call site."""
+
+    start_byte: int
+    end_byte: int
+    label: str
+    edges: list[tuple[str, str]]
+
+
+@dataclass(frozen=True, slots=True)
+class NestedSymbol:
+    """A factory-returned inner function extracted as a child symbol."""
+
+    name: str
+    kind: str
+    start_byte: int
+    end_byte: int
+    edges: list[tuple[str, str]]
+    node: SyntaxNode
+
+
 @dataclass(frozen=True)
 class LanguageSpec:
     """`load` returns a tree_sitter.Language."""
@@ -51,6 +73,9 @@ class LanguageSpec:
     describe: Callable[[SyntaxNode, bytes], Described | None]
     members: Callable[[SyntaxNode], Sequence[SyntaxNode]]
     edges: Callable[[SyntaxNode, bytes], list[tuple[str, str]]] | None = None
+    imports: Callable[[SyntaxNode, bytes], dict[str, str]] | None = None
+    module_callables: Callable[[SyntaxNode, bytes], list[ModuleCallable]] | None = None
+    nested_symbols: Callable[[SyntaxNode, bytes], list[NestedSymbol]] | None = None
 
 
 def node_text(node: SyntaxNode, source: bytes) -> str:
@@ -121,19 +146,28 @@ def _js_call_target(func_node: SyntaxNode, source: bytes) -> str | None:
     """Extract the call target name from a call_expression's `function` field."""
     if func_node.type == "identifier":
         return node_text(func_node, source)
-    if func_node.type == "property_access_expression":
+    if func_node.type in ("member_expression", "property_access_expression"):
         prop = func_node.child_by_field_name("property")
         if prop is not None:
             return node_text(prop, source)
     return None
 
 
-def _js_call_edges(node: SyntaxNode, source: bytes) -> list[tuple[str, str]]:
+def _js_call_edges(
+    node: SyntaxNode,
+    source: bytes,
+    *,
+    skip_spans: frozenset[tuple[int, int]] = frozenset(),
+) -> list[tuple[str, str]]:
     """Find call expressions within `node`, returning ("calls", target_name) edges.
 
-    Skips nested definitions — they are processed as separate units and collect
-    their own edges.
+    Descends into nested anonymous callbacks (`arrow_function`,
+    `function_expression`, `function`, `generator_function`) so calls inside
+    inline closures are attributed to the enclosing named definition. Skips
+    nested named declarations and any factory-returned spans in `skip_spans`.
     """
+    if (node.start_byte, node.end_byte) in skip_spans:
+        return []
     edges: list[tuple[str, str]] = []
     if node.type == "call_expression":
         func = node.child_by_field_name("function")
@@ -144,41 +178,315 @@ def _js_call_edges(node: SyntaxNode, source: bytes) -> list[tuple[str, str]]:
     for child in node.children:
         if child.type in (
             "function_declaration",
-            "function_expression",
-            "arrow_function",
+            "generator_function_declaration",
             "method_definition",
             "class_declaration",
+            "abstract_class_declaration",
         ):
             continue
-        edges.extend(_js_call_edges(child, source))
+        edges.extend(_js_call_edges(child, source, skip_spans=skip_spans))
+    return edges
+
+
+def _js_returned_names(body: SyntaxNode, source: bytes) -> set[str]:
+    names: set[str] = set()
+    for stmt in body.children:
+        if stmt.type != "return_statement":
+            continue
+        for child in stmt.children:
+            if child.type == "identifier":
+                names.add(node_text(child, source))
+            elif child.type == "object":
+                for prop in child.children:
+                    if prop.type == "shorthand_property_identifier":
+                        names.add(node_text(prop, source))
+                    elif prop.type == "pair":
+                        val = prop.child_by_field_name("value")
+                        if val is not None and val.type == "identifier":
+                            names.add(node_text(val, source))
+            elif child.type == "array":
+                for item in child.children:
+                    if item.type == "identifier":
+                        names.add(node_text(item, source))
+    return names
+
+
+def _js_factory_children(
+    fn_node: SyntaxNode, source: bytes
+) -> list[tuple[str, int, int, SyntaxNode]]:
+    body = fn_node.child_by_field_name("body")
+    if body is None or body.type != "statement_block":
+        return []
+    returned = _js_returned_names(body, source)
+    if not returned:
+        return []
+    out: list[tuple[str, int, int, SyntaxNode]] = []
+    for stmt in body.children:
+        if stmt.type in ("function_declaration", "generator_function_declaration"):
+            name = _name_of(stmt, source)
+            if name and name in returned:
+                out.append((name, stmt.start_byte, stmt.end_byte, stmt))
+        elif stmt.type in ("lexical_declaration", "variable_declaration"):
+            decl = next((c for c in stmt.children if c.type == "variable_declarator"), None)
+            if decl is None:
+                continue
+            name = _name_of(decl, source)
+            val = decl.child_by_field_name("value")
+            if name and name in returned and val is not None and val.type in _JS_FUNCTION_VALUES:
+                out.append((name, stmt.start_byte, stmt.end_byte, val))
+    return out
+
+
+def _js_nested_symbols(node: SyntaxNode, source: bytes) -> list[NestedSymbol]:
+    """Extract inner functions returned from a JS/TS factory function."""
+    fn_node = node
+    if node.type in ("lexical_declaration", "variable_declaration"):
+        decl = next((c for c in node.children if c.type == "variable_declarator"), None)
+        if decl is None:
+            return []
+        val = decl.child_by_field_name("value")
+        if val is None or val.type not in _JS_FUNCTION_VALUES:
+            return []
+        fn_node = val
+    elif node.type not in (
+        "function_declaration",
+        "generator_function_declaration",
+        "function_expression",
+        "arrow_function",
+        "generator_function",
+        "function",
+        "method_definition",
+    ):
+        return []
+
+    return [
+        NestedSymbol(name, "function", s_byte, e_byte, _js_edges(inner, source), inner)
+        for name, s_byte, e_byte, inner in _js_factory_children(fn_node, source)
+    ]
+
+
+def _js_heritage_edges(node: SyntaxNode, source: bytes) -> list[tuple[str, str]]:
+    """Extract ("inherits", base_name) edges from class_heritage / heritage_clause."""
+    edges: list[tuple[str, str]] = []
+    for child in node.children:
+        if child.type in ("identifier", "type_identifier"):
+            edges.append(("inherits", node_text(child, source)))
+        elif child.type in ("extends_clause", "implements_clause"):
+            edges.extend(_js_heritage_edges(child, source))
     return edges
 
 
 def _js_edges(node: SyntaxNode, source: bytes) -> list[tuple[str, str]]:
     """Extract edges from a TS/JS definition node.
 
-    Does not descend into nested definitions (they collect their own edges).
+    Does not descend into nested named definitions.
     """
     edges: list[tuple[str, str]] = []
     t = node.type
 
     if t in (
         "function_declaration",
+        "generator_function_declaration",
         "function_expression",
         "arrow_function",
+        "generator_function",
+        "function",
         "method_definition",
     ):
         body = node.child_by_field_name("body")
         if body is not None:
-            edges.extend(_js_call_edges(body, source))
-    elif t == "class_declaration":
+            skip_spans = frozenset(
+                (s_byte, e_byte) for _, s_byte, e_byte, _ in _js_factory_children(node, source)
+            )
+            edges.extend(_js_call_edges(body, source, skip_spans=skip_spans))
+    elif t in ("lexical_declaration", "variable_declaration"):
+        declarator = next((c for c in node.children if c.type == "variable_declarator"), None)
+        if declarator is not None:
+            value = declarator.child_by_field_name("value")
+            if value is not None and value.type in _JS_FUNCTION_VALUES:
+                return _js_edges(value, source)
+    elif t in ("public_field_definition", "field_definition"):
+        value = node.child_by_field_name("value")
+        if value is not None and value.type in _JS_FUNCTION_VALUES:
+            return _js_edges(value, source)
+    elif t in ("class_declaration", "abstract_class_declaration", "class"):
         for child in node.children:
             if child.type in ("class_heritage", "heritage_clause"):
-                for token in child.children:
-                    if token.type in ("identifier", "type_identifier"):
-                        edges.append(("inherits", node_text(token, source)))
+                edges.extend(_js_heritage_edges(child, source))
 
     return edges
+
+
+def _js_call_label(call_node: SyntaxNode, source: bytes) -> str:
+    """Build a short safe label like `router_post` for a call_expression."""
+    func = call_node.child_by_field_name("function")
+    if func is None:
+        return "anon"
+    if func.type == "identifier":
+        return node_text(func, source)
+    if func.type in ("member_expression", "property_access_expression"):
+        obj = func.child_by_field_name("object")
+        prop = func.child_by_field_name("property")
+        parts = []
+        if obj is not None and obj.type == "identifier":
+            parts.append(node_text(obj, source))
+        if prop is not None:
+            parts.append(node_text(prop, source))
+        if parts:
+            return "_".join(parts)
+    return "anon"
+
+
+def _js_call_arg_refs(call_node: SyntaxNode, source: bytes) -> list[tuple[str, str]]:
+    """Extract ("references", ident) edges for bare identifier args on a call."""
+    args = call_node.child_by_field_name("arguments")
+    if args is None:
+        return []
+    refs: list[tuple[str, str]] = []
+    for arg in args.children:
+        if arg.type == "identifier":
+            refs.append(("references", node_text(arg, source)))
+    return refs
+
+
+def _js_is_require_call(node: SyntaxNode, source: bytes) -> bool:
+    if node.type != "call_expression":
+        return False
+    func = node.child_by_field_name("function")
+    return func is not None and func.type == "identifier" and node_text(func, source) == "require"
+
+
+def _js_imports(root: SyntaxNode, source: bytes) -> dict[str, str]:
+    """Return local_name -> imported_symbol_name for ESM imports and CommonJS requires."""
+    out: dict[str, str] = {}
+    for top in root.children:
+        node = _js_unwrap(top)
+        if node.type == "import_statement":
+            for clause in node.children:
+                if clause.type != "import_clause":
+                    continue
+                for item in clause.children:
+                    if item.type == "identifier":
+                        name = node_text(item, source)
+                        out[name] = name
+                    elif item.type == "namespace_import":
+                        ident = next((c for c in item.children if c.type == "identifier"), None)
+                        if ident is not None:
+                            name = node_text(ident, source)
+                            out[name] = name
+                    elif item.type == "named_imports":
+                        for spec in item.children:
+                            if spec.type != "import_specifier":
+                                continue
+                            orig = spec.child_by_field_name("name")
+                            alias = spec.child_by_field_name("alias")
+                            if orig is not None:
+                                orig_name = node_text(orig, source)
+                                local_name = (
+                                    node_text(alias, source) if alias is not None else orig_name
+                                )
+                                out[local_name] = orig_name
+        elif node.type in ("lexical_declaration", "variable_declaration"):
+            declarator = next((c for c in node.children if c.type == "variable_declarator"), None)
+            if declarator is None:
+                continue
+            value = declarator.child_by_field_name("value")
+            if value is None or not _js_is_require_call(value, source):
+                continue
+            lhs = declarator.child_by_field_name("name")
+            if lhs is None:
+                continue
+            if lhs.type == "identifier":
+                name = node_text(lhs, source)
+                out[name] = name
+            elif lhs.type == "object_pattern":
+                for prop in lhs.children:
+                    if prop.type == "shorthand_property_identifier_pattern":
+                        name = node_text(prop, source)
+                        out[name] = name
+                    elif prop.type == "pair_pattern":
+                        key = prop.child_by_field_name("key")
+                        val = prop.child_by_field_name("value")
+                        if key is not None and val is not None and val.type == "identifier":
+                            out[node_text(val, source)] = node_text(key, source)
+    return out
+
+
+def _js_module_callables(node: SyntaxNode, source: bytes) -> list[ModuleCallable]:
+    """Extract module-level anonymous callbacks and registration call sites."""
+    if node.type == "import_statement":
+        return []
+
+    found: list[tuple[SyntaxNode, SyntaxNode | None]] = []
+    seen_spans: set[tuple[int, int]] = set()
+
+    def walk_anon(cur: SyntaxNode, enclosing_call: SyntaxNode | None) -> None:
+        if cur.type in _JS_FUNCTION_VALUES:
+            span = (cur.start_byte, cur.end_byte)
+            if span not in seen_spans:
+                seen_spans.add(span)
+                found.append((cur, enclosing_call))
+            return
+        if cur.type in (
+            "function_declaration",
+            "generator_function_declaration",
+            "class_declaration",
+            "abstract_class_declaration",
+        ):
+            return
+        if cur.type == "call_expression":
+            func = cur.child_by_field_name("function")
+            if func is not None:
+                walk_anon(func, enclosing_call)
+            args = cur.child_by_field_name("arguments")
+            if args is not None:
+                walk_anon(args, cur)
+            return
+        for child in cur.children:
+            walk_anon(child, enclosing_call)
+
+    walk_anon(node, None)
+
+    if found:
+        call_refs_added: set[tuple[int, int]] = set()
+        out: list[ModuleCallable] = []
+        for cb, enclosing_call in found:
+            edges = _js_edges(cb, source)
+            label = "anon"
+            if enclosing_call is not None:
+                label = _js_call_label(enclosing_call, source)
+                call_span = (enclosing_call.start_byte, enclosing_call.end_byte)
+                if call_span not in call_refs_added:
+                    call_refs_added.add(call_span)
+                    edges.extend(_js_call_arg_refs(enclosing_call, source))
+            out.append(ModuleCallable(cb.start_byte, cb.end_byte, label, edges))
+        return out
+
+    stmt_edges: list[tuple[str, str]] = []
+    first_label = "stmt"
+    saw_call = False
+
+    def walk_calls(cur: SyntaxNode) -> None:
+        nonlocal first_label, saw_call
+        if cur.type == "call_expression":
+            if _js_is_require_call(cur, source):
+                return
+            if not saw_call:
+                first_label = _js_call_label(cur, source)
+                saw_call = True
+            func = cur.child_by_field_name("function")
+            if func is not None:
+                target = _js_call_target(func, source)
+                if target:
+                    stmt_edges.append(("calls", target))
+            stmt_edges.extend(_js_call_arg_refs(cur, source))
+        for child in cur.children:
+            walk_calls(child)
+
+    walk_calls(node)
+    if not stmt_edges:
+        return []
+    return [ModuleCallable(node.start_byte, node.end_byte, first_label, stmt_edges)]
 
 
 # ------------------------------------------------------------------------- Python
@@ -215,11 +523,11 @@ def _py_members(node: SyntaxNode) -> Sequence[SyntaxNode]:
 
 
 def _py_call_target(func_node: SyntaxNode, source: bytes) -> str | None:
-    """Extract the call target name from a call's `func` field."""
+    """Extract the call target name from a call's `function` field."""
     if func_node.type == "identifier":
         return node_text(func_node, source)
     if func_node.type == "attribute":
-        attr = func_node.child_by_field_name("attr")
+        attr = func_node.child_by_field_name("attribute")
         if attr is not None:
             return node_text(attr, source)
     return None
@@ -228,12 +536,12 @@ def _py_call_target(func_node: SyntaxNode, source: bytes) -> str | None:
 def _py_call_edges(node: SyntaxNode, source: bytes) -> list[tuple[str, str]]:
     """Find call expressions within `node`, returning ("calls", target_name) edges.
 
-    Skips nested function/class definitions — they are processed as separate
-    units and collect their own edges.
+    Descends into inline `lambda` expressions, attributing their calls to the
+    enclosing named definition. Skips nested `def`/`class` definitions.
     """
     edges: list[tuple[str, str]] = []
     if node.type == "call":
-        func = node.child_by_field_name("func")
+        func = node.child_by_field_name("function")
         if func is not None:
             name = _py_call_target(func, source)
             if name:
@@ -258,13 +566,211 @@ def _py_edges(node: SyntaxNode, source: bytes) -> list[tuple[str, str]]:
         if body is not None:
             edges.extend(_py_call_edges(body, source))
     elif t == "class_definition":
-        bases = node.child_by_field_name("bases")
+        bases = node.child_by_field_name("bases") or node.child_by_field_name("superclasses")
         if bases is not None:
             for base in bases.children:
                 if base.type == "identifier":
                     edges.append(("inherits", node_text(base, source)))
+                elif base.type == "attribute":
+                    attr = base.child_by_field_name("attribute")
+                    if attr is not None:
+                        edges.append(("inherits", node_text(attr, source)))
 
     return edges
+
+
+def _py_dotted_last(node: SyntaxNode, source: bytes) -> str:
+    idents = [c for c in node.children if c.type == "identifier"]
+    if idents:
+        return node_text(idents[-1], source)
+    return node_text(node, source)
+
+
+def _py_imports(root: SyntaxNode, source: bytes) -> dict[str, str]:
+    """Return local_name -> imported_symbol_name for Python imports."""
+    out: dict[str, str] = {}
+    for node in root.children:
+        if node.type == "future_import_statement":
+            continue
+        if node.type == "import_statement":
+            for child in node.children:
+                if child.type == "dotted_name":
+                    idents = [c for c in child.children if c.type == "identifier"]
+                    if idents:
+                        name = node_text(idents[0], source)
+                        out[name] = name
+                elif child.type == "aliased_import":
+                    orig = child.child_by_field_name("name")
+                    alias = child.child_by_field_name("alias")
+                    if orig is not None and alias is not None:
+                        out[node_text(alias, source)] = _py_dotted_last(orig, source)
+        elif node.type == "import_from_statement":
+            mod = node.child_by_field_name("module_name")
+            mod_span = (mod.start_byte, mod.end_byte) if mod is not None else None
+            for child in node.children:
+                if mod_span is not None and (child.start_byte, child.end_byte) == mod_span:
+                    continue
+                if child.type == "dotted_name":
+                    name = _py_dotted_last(child, source)
+                    out[name] = name
+                elif child.type == "aliased_import":
+                    orig = child.child_by_field_name("name")
+                    alias = child.child_by_field_name("alias")
+                    if orig is not None and alias is not None:
+                        out[node_text(alias, source)] = _py_dotted_last(orig, source)
+    return out
+
+
+def _py_call_label(call_node: SyntaxNode, source: bytes) -> str:
+    func = call_node.child_by_field_name("function")
+    if func is None:
+        return "anon"
+    if func.type == "identifier":
+        return node_text(func, source)
+    if func.type == "attribute":
+        obj = func.child_by_field_name("object")
+        attr = func.child_by_field_name("attribute")
+        parts = []
+        if obj is not None and obj.type == "identifier":
+            parts.append(node_text(obj, source))
+        if attr is not None:
+            parts.append(node_text(attr, source))
+        if parts:
+            return "_".join(parts)
+    return "anon"
+
+
+def _py_call_arg_refs(call_node: SyntaxNode, source: bytes) -> list[tuple[str, str]]:
+    args = call_node.child_by_field_name("arguments")
+    if args is None:
+        return []
+    refs: list[tuple[str, str]] = []
+    for arg in args.children:
+        if arg.type == "identifier":
+            refs.append(("references", node_text(arg, source)))
+    return refs
+
+
+def _py_module_callables(node: SyntaxNode, source: bytes) -> list[ModuleCallable]:
+    """Extract module-level lambdas and registration call sites in Python."""
+    if node.type in ("import_statement", "import_from_statement", "future_import_statement"):
+        return []
+
+    found: list[tuple[SyntaxNode, SyntaxNode | None]] = []
+    seen_spans: set[tuple[int, int]] = set()
+
+    def walk_anon(cur: SyntaxNode, enclosing_call: SyntaxNode | None) -> None:
+        if cur.type == "lambda":
+            span = (cur.start_byte, cur.end_byte)
+            if span not in seen_spans:
+                seen_spans.add(span)
+                found.append((cur, enclosing_call))
+            return
+        if cur.type in ("function_definition", "class_definition"):
+            return
+        if cur.type == "call":
+            func = cur.child_by_field_name("function")
+            if func is not None:
+                walk_anon(func, enclosing_call)
+            args = cur.child_by_field_name("arguments")
+            if args is not None:
+                walk_anon(args, cur)
+            return
+        for child in cur.children:
+            walk_anon(child, enclosing_call)
+
+    walk_anon(node, None)
+
+    if found:
+        call_refs_added: set[tuple[int, int]] = set()
+        out: list[ModuleCallable] = []
+        for cb, enclosing_call in found:
+            body = cb.child_by_field_name("body")
+            edges = _py_call_edges(body, source) if body is not None else []
+            label = "anon"
+            if enclosing_call is not None:
+                label = _py_call_label(enclosing_call, source)
+                call_span = (enclosing_call.start_byte, enclosing_call.end_byte)
+                if call_span not in call_refs_added:
+                    call_refs_added.add(call_span)
+                    edges.extend(_py_call_arg_refs(enclosing_call, source))
+            out.append(ModuleCallable(cb.start_byte, cb.end_byte, label, edges))
+        return out
+
+    stmt_edges: list[tuple[str, str]] = []
+    first_label = "stmt"
+    saw_call = False
+
+    def walk_calls(cur: SyntaxNode) -> None:
+        nonlocal first_label, saw_call
+        if cur.type == "call":
+            if not saw_call:
+                first_label = _py_call_label(cur, source)
+                saw_call = True
+            func = cur.child_by_field_name("function")
+            if func is not None:
+                target = _py_call_target(func, source)
+                if target:
+                    stmt_edges.append(("calls", target))
+            stmt_edges.extend(_py_call_arg_refs(cur, source))
+        for child in cur.children:
+            walk_calls(child)
+
+    walk_calls(node)
+    if not stmt_edges:
+        return []
+    return [ModuleCallable(node.start_byte, node.end_byte, first_label, stmt_edges)]
+
+
+def _py_returned_names(body: SyntaxNode, source: bytes) -> set[str]:
+    names: set[str] = set()
+    for stmt in body.children:
+        if stmt.type != "return_statement":
+            continue
+        for child in stmt.children:
+            if child.type == "identifier":
+                names.add(node_text(child, source))
+            elif child.type in ("tuple", "list"):
+                for item in child.children:
+                    if item.type == "identifier":
+                        names.add(node_text(item, source))
+            elif child.type == "dictionary":
+                for pair in child.children:
+                    if pair.type == "pair":
+                        val = pair.child_by_field_name("value")
+                        if val is not None and val.type == "identifier":
+                            names.add(node_text(val, source))
+    return names
+
+
+def _py_nested_symbols(node: SyntaxNode, source: bytes) -> list[NestedSymbol]:
+    """Extract inner functions returned from a Python factory function."""
+    if node.type != "function_definition":
+        return []
+    body = node.child_by_field_name("body")
+    if body is None:
+        return []
+    returned = _py_returned_names(body, source)
+    if not returned:
+        return []
+    out: list[NestedSymbol] = []
+    for stmt in body.children:
+        inner = _py_unwrap(stmt)
+        if inner.type != "function_definition":
+            continue
+        name = _name_of(inner, source)
+        if name and name in returned:
+            out.append(
+                NestedSymbol(
+                    name,
+                    "function",
+                    stmt.start_byte,
+                    stmt.end_byte,
+                    _py_edges(inner, source),
+                    inner,
+                )
+            )
+    return out
 
 
 # ----------------------------------------------------------------------- loaders
@@ -310,9 +816,22 @@ LANGUAGES: tuple[LanguageSpec, ...] = (
         _js_describe,
         _js_members,
         _js_edges,
+        _js_imports,
+        _js_module_callables,
+        _js_nested_symbols,
     ),
     LanguageSpec(
-        "tsx", (".tsx",), _load_tsx, _COMMENTS, _js_unwrap, _js_describe, _js_members, _js_edges
+        "tsx",
+        (".tsx",),
+        _load_tsx,
+        _COMMENTS,
+        _js_unwrap,
+        _js_describe,
+        _js_members,
+        _js_edges,
+        _js_imports,
+        _js_module_callables,
+        _js_nested_symbols,
     ),
     LanguageSpec(
         "javascript",
@@ -323,6 +842,9 @@ LANGUAGES: tuple[LanguageSpec, ...] = (
         _js_describe,
         _js_members,
         _js_edges,
+        _js_imports,
+        _js_module_callables,
+        _js_nested_symbols,
     ),
     LanguageSpec(
         "python",
@@ -333,6 +855,9 @@ LANGUAGES: tuple[LanguageSpec, ...] = (
         _py_describe,
         _py_members,
         _py_edges,
+        _py_imports,
+        _py_module_callables,
+        _py_nested_symbols,
     ),
 )
 

@@ -1,4 +1,4 @@
-import { VERSION } from "./version.js";
+import { ENGINE_VERSION } from "./version.js";
 import { createServer } from "http";
 import { spawn } from "child_process";
 
@@ -31,7 +31,7 @@ export function resolveEngineCommand(
   }
   return {
     command: "uvx",
-    args: ["--from", `kibble-engine==${VERSION}`, "kibble-engine", "serve"],
+    args: ["--from", `kibble-engine==${ENGINE_VERSION}`, "kibble-engine", "serve"],
   };
 }
 
@@ -99,6 +99,28 @@ export async function waitForHealthy(
 }
 
 /**
+ * Parse a stdout line from the engine and return handshake info if it is the listening event.
+ */
+export function parseListeningHandshake(line: string): { port?: number } | null {
+  const trimmed = line.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = JSON.parse(trimmed) as unknown;
+    if (
+      typeof parsed === "object" &&
+      parsed !== null &&
+      (parsed as { event?: unknown }).event === "listening"
+    ) {
+      const port = (parsed as { port?: unknown }).port;
+      return typeof port === "number" ? { port } : {};
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/**
  * Spawn the engine process and return info needed to connect.
  *
  * Handles:
@@ -117,82 +139,89 @@ export async function spawnEngine(
     onStderr?: (line: string) => void;
   },
 ): Promise<EngineInfo> {
-  const { repo, config, env = process.env, onStdout, onStderr } = options;
+  const { repo, config, onStdout, onStderr } = options;
+  const env = options.env ? { ...process.env, ...options.env } : process.env;
 
-  // Generate session token and pick port
   const token = generateToken();
   const port = await pickFreePort();
-  const url = `http://127.0.0.1:${port}`;
 
-  // Build engine command
   const { command, args } = resolveEngineCommand(env);
   const fullArgs = [
     ...args,
     "--port",
     String(port),
-    "--no-auth",
   ];
 
-  // Prepare environment
   const childEnv = {
     ...env,
     KIBBLE_TOKEN: token,
-    // Ensure repo is set for the engine process if it needs it
     KIBBLE_REPO: repo,
     ...(config ? { KIBBLE_CONFIG: config } : {}),
   };
 
-  // Spawn child process
   const proc = spawn(command, fullArgs, {
     env: childEnv,
     stdio: ["pipe", "pipe", "pipe"],
     cwd: repo,
   });
 
-  // Capture stdout (handshake line) and stderr
-  const stdoutStream = proc.stdout!;
-  const stderrStream = proc.stderr!;
+  let spawnError: Error | null = null;
+  proc.on("error", (err) => {
+    spawnError = err;
+  });
 
-  // Read stdout for handshake
-  let handshakeLine = "";
-  for await (const chunk of readLines(stdoutStream)) {
-    onStdout?.(chunk);
-    handshakeLine += chunk;
-    if (chunk.includes('"event":"listening"')) break;
-  }
-
-  // Parse handshake (engine prints JSON on stdout)
-  let actualPort = port;
-  try {
-    const handshake = JSON.parse(handshakeLine.trim());
-    if (handshake.port) actualPort = handshake.port;
-  } catch {
-    // Ignore parse errors, use picked port
-  }
-
-  const actualUrl = `http://127.0.0.1:${actualPort}`;
-
-  // Capture stderr in background
-  (async () => {
-    for await (const chunk of readLines(stderrStream)) {
-      onStderr?.(chunk);
-    }
-  })();
-
-  // Wait for health
-  await waitForHealthy(actualUrl, token);
-
-  // Orphan protection: kill engine when parent exits
   const cleanup = () => {
     try {
       proc.kill("SIGTERM");
     } catch {
-      // Ignore
+      return;
     }
   };
   process.on("exit", cleanup);
   process.on("SIGINT", cleanup);
   process.on("SIGTERM", cleanup);
+
+  const stdoutStream = proc.stdout!;
+  const stderrStream = proc.stderr!;
+
+  const stderrTail: string[] = [];
+  const stderrDone = (async () => {
+    for await (const chunk of readLines(stderrStream)) {
+      if (stderrTail.length >= 20) stderrTail.shift();
+      stderrTail.push(chunk);
+      onStderr?.(chunk);
+    }
+  })();
+
+  let handshake: { port?: number } | null = null;
+  for await (const chunk of readLines(stdoutStream)) {
+    onStdout?.(chunk);
+    const parsed = parseListeningHandshake(chunk);
+    if (parsed) {
+      handshake = parsed;
+      break;
+    }
+  }
+
+  if (!handshake) {
+    await stderrDone;
+    cleanup();
+    if (spawnError) {
+      throw new Error(`Failed to spawn engine (${command}): ${(spawnError as Error).message}`);
+    }
+    const detail = stderrTail.length ? `: ${stderrTail.join(" | ")}` : "";
+    throw new Error(`Engine exited before emitting listening handshake${detail}`);
+  }
+
+  const actualPort = handshake.port ?? port;
+  const actualUrl = `http://127.0.0.1:${actualPort}`;
+
+  try {
+    await waitForHealthy(actualUrl, token);
+  } catch (e) {
+    cleanup();
+    throw e;
+  }
 
   return {
     url: actualUrl,

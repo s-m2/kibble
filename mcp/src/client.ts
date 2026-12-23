@@ -238,8 +238,15 @@ export class KibbleClient {
       const responseBody = await response.json().catch(() => null);
 
       if (!response.ok) {
+        const detail =
+          responseBody &&
+          typeof responseBody === "object" &&
+          "detail" in responseBody &&
+          typeof (responseBody as { detail: unknown }).detail === "string"
+            ? `: ${(responseBody as { detail: string }).detail}`
+            : "";
         throw new KibbleApiError(
-          `HTTP ${response.status}: ${response.statusText}`,
+          `HTTP ${response.status}: ${response.statusText}${detail}`,
           response.status,
           responseBody,
         );

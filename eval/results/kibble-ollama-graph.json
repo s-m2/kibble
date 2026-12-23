@@ -1,0 +1,2221 @@
+{
+  "repo": "kibble",
+  "sha": "HEAD",
+  "embedder_id": "nomic-embed-text@768:43568bd0",
+  "embed_dim": 768,
+  "results": [
+    {
+      "question_id": "k001",
+      "query": "find_callers",
+      "kind": "caller",
+      "config_name": "graph",
+      "config": {
+        "k": 10,
+        "candidates": 50,
+        "rrf_k": 20,
+        "mode": "graph",
+        "vector_weight": 1.0,
+        "keyword_weight": 1.0,
+        "shape_weighting": false,
+        "shape_weights": {
+          "identifier": [
+            0.6,
+            1.4
+          ],
+          "natural": [
+            1.2,
+            0.8
+          ],
+          "mixed": [
+            1.0,
+            1.0
+          ]
+        },
+        "drop_stopwords": true,
+        "expand_identifiers": true,
+        "tag_weights": {},
+        "max_per_file": 3,
+        "collapse_overlaps": true,
+        "max_depth": 3,
+        "max_nodes": 100
+      },
+      "hits": [
+        {
+          "path": "engine/src/kibble_engine/core/graph.py",
+          "symbol": "find_callers",
+          "kind": "function",
+          "depth": 0,
+          "via": null
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_find_callers_direct",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_find_callers_transitive",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_find_callers_nonexistent_root",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_max_depth_limits_traversal",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_max_nodes_limits_traversal",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_unresolved_edge_target",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_find_callers_edge_direction",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_find_callers_follows_references_and_ignores_imports",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "eval/run.py",
+          "symbol": "run_eval",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "eval/run.py",
+          "symbol": "main",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/src/kibble_engine/cli.py",
+          "symbol": "SystemExit@cli.py:323",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_cli_index.py",
+          "symbol": "test_index_then_status_then_edit_then_search",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_cli_index.py",
+          "symbol": "test_missing_config_is_a_configuration_error",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_cli_index.py",
+          "symbol": "test_drift_blocks_indexing_unless_overridden",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_cli_index.py",
+          "symbol": "test_an_unreachable_endpoint_is_exit_code_1_and_changes_nothing",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_cli_index.py",
+          "symbol": "test_search_modes_filters_and_json_output",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_doctor.py",
+          "symbol": "test_doctor_command_reports_config_errors_with_exit_code_2",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_doctor.py",
+          "symbol": "test_doctor_command_exit_code_reflects_the_checks",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "eval/analyze.py",
+          "symbol": "main@analyze.py:235",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "eval/run.py",
+          "symbol": "main@run.py:288",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "mcp/src/index.ts",
+          "symbol": "main@index.ts:96",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "scripts/check_inline_comments.py",
+          "symbol": "sys_exit@check_inline_comments.py:183",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "scripts/check_inline_comments_ts.mjs",
+          "symbol": "process_exit@check_inline_comments_ts.mjs:144",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "scripts/dump_ast.py",
+          "symbol": "SystemExit@dump_ast.py:45",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        }
+      ],
+      "timings_ms": {},
+      "degraded": [],
+      "weights": [
+        1.0,
+        1.0
+      ],
+      "query_shape": "graph",
+      "keyword_query": ""
+    },
+    {
+      "question_id": "k002",
+      "query": "replace_file",
+      "kind": "caller",
+      "config_name": "graph",
+      "config": {
+        "k": 10,
+        "candidates": 50,
+        "rrf_k": 20,
+        "mode": "graph",
+        "vector_weight": 1.0,
+        "keyword_weight": 1.0,
+        "shape_weighting": false,
+        "shape_weights": {
+          "identifier": [
+            0.6,
+            1.4
+          ],
+          "natural": [
+            1.2,
+            0.8
+          ],
+          "mixed": [
+            1.0,
+            1.0
+          ]
+        },
+        "drop_stopwords": true,
+        "expand_identifiers": true,
+        "tag_weights": {},
+        "max_per_file": 3,
+        "collapse_overlaps": true,
+        "max_depth": 3,
+        "max_nodes": 100
+      },
+      "hits": [
+        {
+          "path": "",
+          "symbol": "replace_file",
+          "kind": "",
+          "depth": 0,
+          "via": null
+        },
+        {
+          "path": "engine/src/kibble_engine/core/indexer.py",
+          "symbol": "_commit",
+          "kind": "method",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "_setup_graph",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_unresolved_edge_target",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_impact_of_change_does_not_cross_bounce_directions",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_find_callers_follows_references_and_ignores_imports",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_replace_file_makes_content_searchable",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_vector_search_ranks_by_cosine",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_replace_file_replaces_previous_content",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_remove_file_deletes_everything",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_data_survives_reopen",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_failure_mid_replace_rolls_everything_back",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_invalid_input_is_rejected_before_any_write",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_embedding_cache_returns_normalised_vectors",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_cache_survives_file_replacement",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_keyword_search_never_raises_on_punctuation",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_keyword_search_finds_dotted_identifier",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_symbol_terms_outrank_body_matches",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_callers_callees_and_resolution",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_ambiguous_names_stay_unresolved",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_replacing_a_file_replaces_its_outgoing_edges",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_replacing_a_target_file_unlinks_incoming_edges",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_reset_embedder_reports_chunks_needing_vectors",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_backends_rank_identically",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_vec_index_is_rebuilt_after_python_mode_writes",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_manifest_records_when_each_file_was_indexed",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_touch_file_updates_stat_data_without_touching_content",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_store_sqlite.py",
+          "symbol": "test_get_chunks_carries_the_files_tags_and_language",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/src/kibble_engine/core/indexer.py",
+          "symbol": "_flush",
+          "kind": "method",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_find_callers_direct",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_find_callers_transitive",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_find_callers_nonexistent_root",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_get_dependencies_imports_and_inherits",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_get_dependencies_inherits",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_get_dependencies_excludes_calls",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_impact_of_change_all_outgoing",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_impact_of_change_transitive",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_max_depth_limits_traversal",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_max_nodes_limits_traversal",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_traversal_edge_kinds",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_find_callers_edge_direction",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_impact_of_change_includes_incoming_callers",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/src/kibble_engine/core/indexer.py",
+          "symbol": "index_files",
+          "kind": "method",
+          "depth": 3,
+          "via": "calls"
+        }
+      ],
+      "timings_ms": {},
+      "degraded": [],
+      "weights": [
+        1.0,
+        1.0
+      ],
+      "query_shape": "graph",
+      "keyword_query": ""
+    },
+    {
+      "question_id": "k003",
+      "query": "spawnEngine",
+      "kind": "caller",
+      "config_name": "graph",
+      "config": {
+        "k": 10,
+        "candidates": 50,
+        "rrf_k": 20,
+        "mode": "graph",
+        "vector_weight": 1.0,
+        "keyword_weight": 1.0,
+        "shape_weighting": false,
+        "shape_weights": {
+          "identifier": [
+            0.6,
+            1.4
+          ],
+          "natural": [
+            1.2,
+            0.8
+          ],
+          "mixed": [
+            1.0,
+            1.0
+          ]
+        },
+        "drop_stopwords": true,
+        "expand_identifiers": true,
+        "tag_weights": {},
+        "max_per_file": 3,
+        "collapse_overlaps": true,
+        "max_depth": 3,
+        "max_nodes": 100
+      },
+      "hits": [
+        {
+          "path": "mcp/src/launcher.ts",
+          "symbol": "spawnEngine",
+          "kind": "function",
+          "depth": 0,
+          "via": null
+        },
+        {
+          "path": "mcp/src/server.ts",
+          "symbol": "initialize",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "mcp/test/launcher.test.ts",
+          "symbol": "describe@launcher.test.ts:52",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "mcp/src/index.ts",
+          "symbol": "main",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/src/kibble_engine/cli.py",
+          "symbol": "SystemExit@cli.py:323",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_cli_index.py",
+          "symbol": "test_index_then_status_then_edit_then_search",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_cli_index.py",
+          "symbol": "test_missing_config_is_a_configuration_error",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_cli_index.py",
+          "symbol": "test_drift_blocks_indexing_unless_overridden",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_cli_index.py",
+          "symbol": "test_an_unreachable_endpoint_is_exit_code_1_and_changes_nothing",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_cli_index.py",
+          "symbol": "test_search_modes_filters_and_json_output",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_doctor.py",
+          "symbol": "test_doctor_command_reports_config_errors_with_exit_code_2",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_doctor.py",
+          "symbol": "test_doctor_command_exit_code_reflects_the_checks",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "eval/analyze.py",
+          "symbol": "main@analyze.py:235",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "eval/run.py",
+          "symbol": "main@run.py:288",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "mcp/src/index.ts",
+          "symbol": "main@index.ts:96",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "scripts/check_inline_comments.py",
+          "symbol": "sys_exit@check_inline_comments.py:183",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "scripts/check_inline_comments_ts.mjs",
+          "symbol": "process_exit@check_inline_comments_ts.mjs:144",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "scripts/dump_ast.py",
+          "symbol": "SystemExit@dump_ast.py:45",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        }
+      ],
+      "timings_ms": {},
+      "degraded": [],
+      "weights": [
+        1.0,
+        1.0
+      ],
+      "query_shape": "graph",
+      "keyword_query": ""
+    },
+    {
+      "question_id": "k004",
+      "query": "parseListeningHandshake",
+      "kind": "caller",
+      "config_name": "graph",
+      "config": {
+        "k": 10,
+        "candidates": 50,
+        "rrf_k": 20,
+        "mode": "graph",
+        "vector_weight": 1.0,
+        "keyword_weight": 1.0,
+        "shape_weighting": false,
+        "shape_weights": {
+          "identifier": [
+            0.6,
+            1.4
+          ],
+          "natural": [
+            1.2,
+            0.8
+          ],
+          "mixed": [
+            1.0,
+            1.0
+          ]
+        },
+        "drop_stopwords": true,
+        "expand_identifiers": true,
+        "tag_weights": {},
+        "max_per_file": 3,
+        "collapse_overlaps": true,
+        "max_depth": 3,
+        "max_nodes": 100
+      },
+      "hits": [
+        {
+          "path": "mcp/src/launcher.ts",
+          "symbol": "parseListeningHandshake",
+          "kind": "function",
+          "depth": 0,
+          "via": null
+        },
+        {
+          "path": "mcp/src/launcher.ts",
+          "symbol": "spawnEngine",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "mcp/test/launcher.test.ts",
+          "symbol": "describe@launcher.test.ts:34",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "mcp/src/server.ts",
+          "symbol": "initialize",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "mcp/test/launcher.test.ts",
+          "symbol": "describe@launcher.test.ts:52",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "mcp/src/index.ts",
+          "symbol": "main",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        }
+      ],
+      "timings_ms": {},
+      "degraded": [],
+      "weights": [
+        1.0,
+        1.0
+      ],
+      "query_shape": "graph",
+      "keyword_query": ""
+    },
+    {
+      "question_id": "k005",
+      "query": "find_callers",
+      "kind": "dependency",
+      "config_name": "graph",
+      "config": {
+        "k": 10,
+        "candidates": 50,
+        "rrf_k": 20,
+        "mode": "graph",
+        "vector_weight": 1.0,
+        "keyword_weight": 1.0,
+        "shape_weighting": false,
+        "shape_weights": {
+          "identifier": [
+            0.6,
+            1.4
+          ],
+          "natural": [
+            1.2,
+            0.8
+          ],
+          "mixed": [
+            1.0,
+            1.0
+          ]
+        },
+        "drop_stopwords": true,
+        "expand_identifiers": true,
+        "tag_weights": {},
+        "max_per_file": 3,
+        "collapse_overlaps": true,
+        "max_depth": 3,
+        "max_nodes": 100
+      },
+      "hits": [
+        {
+          "path": "engine/src/kibble_engine/core/graph.py",
+          "symbol": "find_callers",
+          "kind": "function",
+          "depth": 0,
+          "via": null
+        },
+        {
+          "path": "engine/src/kibble_engine/store/base.py",
+          "symbol": "Store",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "TraversalResult",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "",
+          "symbol": "Protocol",
+          "kind": "",
+          "depth": 2,
+          "via": "inherits"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "FileRecord",
+          "kind": "class",
+          "depth": 2,
+          "via": "imports"
+        },
+        {
+          "path": "",
+          "symbol": "Sequence",
+          "kind": "",
+          "depth": 2,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "ChunkRecord",
+          "kind": "class",
+          "depth": 2,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "SymbolRecord",
+          "kind": "class",
+          "depth": 2,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "EdgeRecord",
+          "kind": "class",
+          "depth": 2,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "FileState",
+          "kind": "class",
+          "depth": 2,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "Hit",
+          "kind": "class",
+          "depth": 2,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "StoredChunk",
+          "kind": "class",
+          "depth": 2,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "SymbolRef",
+          "kind": "class",
+          "depth": 2,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "CalleeRef",
+          "kind": "class",
+          "depth": 2,
+          "via": "imports"
+        }
+      ],
+      "timings_ms": {},
+      "degraded": [],
+      "weights": [
+        1.0,
+        1.0
+      ],
+      "query_shape": "graph",
+      "keyword_query": ""
+    },
+    {
+      "question_id": "k006",
+      "query": "SqliteStore",
+      "kind": "dependency",
+      "config_name": "graph",
+      "config": {
+        "k": 10,
+        "candidates": 50,
+        "rrf_k": 20,
+        "mode": "graph",
+        "vector_weight": 1.0,
+        "keyword_weight": 1.0,
+        "shape_weighting": false,
+        "shape_weights": {
+          "identifier": [
+            0.6,
+            1.4
+          ],
+          "natural": [
+            1.2,
+            0.8
+          ],
+          "mixed": [
+            1.0,
+            1.0
+          ]
+        },
+        "drop_stopwords": true,
+        "expand_identifiers": true,
+        "tag_weights": {},
+        "max_per_file": 3,
+        "collapse_overlaps": true,
+        "max_depth": 3,
+        "max_nodes": 100
+      },
+      "hits": [
+        {
+          "path": "engine/src/kibble_engine/store/sqlite/store.py",
+          "symbol": "SqliteStore",
+          "kind": "class",
+          "depth": 0,
+          "via": null
+        },
+        {
+          "path": "",
+          "symbol": "sqlite3",
+          "kind": "",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "",
+          "symbol": "threading",
+          "kind": "",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "",
+          "symbol": "Path",
+          "kind": "",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "",
+          "symbol": "contextmanager",
+          "kind": "",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "",
+          "symbol": "Iterator",
+          "kind": "",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "FileRecord",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "",
+          "symbol": "Sequence",
+          "kind": "",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "ChunkRecord",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "SymbolRecord",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "EdgeRecord",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "",
+          "symbol": "time",
+          "kind": "",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "FileState",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "Hit",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "",
+          "symbol": "mul",
+          "kind": "",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "",
+          "symbol": "heapq",
+          "kind": "",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "StoredChunk",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "SymbolRef",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "CalleeRef",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        }
+      ],
+      "timings_ms": {},
+      "degraded": [],
+      "weights": [
+        1.0,
+        1.0
+      ],
+      "query_shape": "graph",
+      "keyword_query": ""
+    },
+    {
+      "question_id": "k007",
+      "query": "initialize",
+      "kind": "dependency",
+      "config_name": "graph",
+      "config": {
+        "k": 10,
+        "candidates": 50,
+        "rrf_k": 20,
+        "mode": "graph",
+        "vector_weight": 1.0,
+        "keyword_weight": 1.0,
+        "shape_weighting": false,
+        "shape_weights": {
+          "identifier": [
+            0.6,
+            1.4
+          ],
+          "natural": [
+            1.2,
+            0.8
+          ],
+          "mixed": [
+            1.0,
+            1.0
+          ]
+        },
+        "drop_stopwords": true,
+        "expand_identifiers": true,
+        "tag_weights": {},
+        "max_per_file": 3,
+        "collapse_overlaps": true,
+        "max_depth": 3,
+        "max_nodes": 100
+      },
+      "hits": [
+        {
+          "path": "mcp/src/server.ts",
+          "symbol": "initialize",
+          "kind": "function",
+          "depth": 0,
+          "via": null
+        },
+        {
+          "path": "mcp/src/launcher.ts",
+          "symbol": "spawnEngine",
+          "kind": "function",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "mcp/src/client.ts",
+          "symbol": "createClientFromEngineUrl",
+          "kind": "function",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "",
+          "symbol": "spawn",
+          "kind": "",
+          "depth": 2,
+          "via": "imports"
+        }
+      ],
+      "timings_ms": {},
+      "degraded": [],
+      "weights": [
+        1.0,
+        1.0
+      ],
+      "query_shape": "graph",
+      "keyword_query": ""
+    },
+    {
+      "question_id": "k008",
+      "query": "parseListeningHandshake",
+      "kind": "impact",
+      "config_name": "graph",
+      "config": {
+        "k": 10,
+        "candidates": 50,
+        "rrf_k": 20,
+        "mode": "graph",
+        "vector_weight": 1.0,
+        "keyword_weight": 1.0,
+        "shape_weighting": false,
+        "shape_weights": {
+          "identifier": [
+            0.6,
+            1.4
+          ],
+          "natural": [
+            1.2,
+            0.8
+          ],
+          "mixed": [
+            1.0,
+            1.0
+          ]
+        },
+        "drop_stopwords": true,
+        "expand_identifiers": true,
+        "tag_weights": {},
+        "max_per_file": 3,
+        "collapse_overlaps": true,
+        "max_depth": 3,
+        "max_nodes": 100
+      },
+      "hits": [
+        {
+          "path": "mcp/src/launcher.ts",
+          "symbol": "parseListeningHandshake",
+          "kind": "function",
+          "depth": 0,
+          "via": null
+        },
+        {
+          "path": "mcp/src/launcher.ts",
+          "symbol": "spawnEngine",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "mcp/test/launcher.test.ts",
+          "symbol": "describe@launcher.test.ts:34",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "",
+          "symbol": "trim",
+          "kind": "",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_chunker_core.py",
+          "symbol": "parse",
+          "kind": "function",
+          "depth": 1,
+          "via": "calls"
+        },
+        {
+          "path": "mcp/src/server.ts",
+          "symbol": "initialize",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "mcp/test/launcher.test.ts",
+          "symbol": "describe@launcher.test.ts:52",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "",
+          "symbol": "encode",
+          "kind": "",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "",
+          "symbol": "FakeNode",
+          "kind": "",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "",
+          "symbol": "len",
+          "kind": "",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "",
+          "symbol": "build",
+          "kind": "",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "",
+          "symbol": "append",
+          "kind": "",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/src/kibble_engine/parsing/chunker.py",
+          "symbol": "chunk_tree",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "",
+          "symbol": "Any",
+          "kind": "",
+          "depth": 2,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/parsing/models.py",
+          "symbol": "ParsedFile",
+          "kind": "class",
+          "depth": 2,
+          "via": "imports"
+        },
+        {
+          "path": "mcp/src/index.ts",
+          "symbol": "main",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "",
+          "symbol": "field",
+          "kind": "",
+          "depth": 3,
+          "via": "imports"
+        },
+        {
+          "path": "",
+          "symbol": "index",
+          "kind": "",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "",
+          "symbol": "items",
+          "kind": "",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "",
+          "symbol": "imports",
+          "kind": "",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/src/kibble_engine/parsing/chunker.py",
+          "symbol": "_make_ctx",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/src/kibble_engine/parsing/chunker.py",
+          "symbol": "_build_units",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/src/kibble_engine/parsing/chunker.py",
+          "symbol": "_emit",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/src/kibble_engine/parsing/chunker.py",
+          "symbol": "_merge",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/src/kibble_engine/parsing/nodes.py",
+          "symbol": "SyntaxNode",
+          "kind": "class",
+          "depth": 3,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/parsing/languages.py",
+          "symbol": "LanguageSpec",
+          "kind": "class",
+          "depth": 3,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "EdgeRecord",
+          "kind": "class",
+          "depth": 3,
+          "via": "imports"
+        }
+      ],
+      "timings_ms": {},
+      "degraded": [],
+      "weights": [
+        1.0,
+        1.0
+      ],
+      "query_shape": "graph",
+      "keyword_query": ""
+    },
+    {
+      "question_id": "k009",
+      "query": "Store",
+      "kind": "impact",
+      "config_name": "graph",
+      "config": {
+        "k": 10,
+        "candidates": 50,
+        "rrf_k": 20,
+        "mode": "graph",
+        "vector_weight": 1.0,
+        "keyword_weight": 1.0,
+        "shape_weighting": false,
+        "shape_weights": {
+          "identifier": [
+            0.6,
+            1.4
+          ],
+          "natural": [
+            1.2,
+            0.8
+          ],
+          "mixed": [
+            1.0,
+            1.0
+          ]
+        },
+        "drop_stopwords": true,
+        "expand_identifiers": true,
+        "tag_weights": {},
+        "max_per_file": 3,
+        "collapse_overlaps": true,
+        "max_depth": 3,
+        "max_nodes": 100
+      },
+      "hits": [
+        {
+          "path": "engine/src/kibble_engine/store/base.py",
+          "symbol": "Store",
+          "kind": "class",
+          "depth": 0,
+          "via": null
+        },
+        {
+          "path": "engine/src/kibble_engine/core/graph.py",
+          "symbol": "_bfs",
+          "kind": "function",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/core/graph.py",
+          "symbol": "find_callers",
+          "kind": "function",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/core/graph.py",
+          "symbol": "get_dependencies",
+          "kind": "function",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/core/graph.py",
+          "symbol": "impact_of_change",
+          "kind": "function",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/core/indexer.py",
+          "symbol": "Indexer",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/core/indexer.py",
+          "symbol": "__init__",
+          "kind": "method",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/core/refresh.py",
+          "symbol": "plan_changes",
+          "kind": "function",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/core/refresh.py",
+          "symbol": "Refresher",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/core/search.py",
+          "symbol": "HybridSearcher",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "",
+          "symbol": "Protocol",
+          "kind": "",
+          "depth": 1,
+          "via": "inherits"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "FileRecord",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "",
+          "symbol": "Sequence",
+          "kind": "",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "ChunkRecord",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "SymbolRecord",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "EdgeRecord",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "FileState",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "Hit",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "StoredChunk",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "SymbolRef",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/store/models.py",
+          "symbol": "CalleeRef",
+          "kind": "class",
+          "depth": 1,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/api/app.py",
+          "symbol": "create_app",
+          "kind": "function",
+          "depth": 2,
+          "via": "imports"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_find_callers_direct",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_find_callers_transitive",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_find_callers_nonexistent_root",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_max_depth_limits_traversal",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_max_nodes_limits_traversal",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_unresolved_edge_target",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_find_callers_edge_direction",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_find_callers_follows_references_and_ignores_imports",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "eval/run.py",
+          "symbol": "run_eval",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_get_dependencies_imports_and_inherits",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_get_dependencies_inherits",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_get_dependencies_excludes_calls",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_impact_of_change_all_outgoing",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_impact_of_change_transitive",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_traversal_edge_kinds",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_impact_of_change_includes_incoming_callers",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_graph.py",
+          "symbol": "test_impact_of_change_does_not_cross_bounce_directions",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_indexer.py",
+          "symbol": "test_many_files_share_embedding_requests",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_indexer.py",
+          "symbol": "test_windows_bound_how_much_is_in_flight",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_indexer.py",
+          "symbol": "test_reindexing_identical_chunks_uses_the_cache",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_indexer.py",
+          "symbol": "test_symbols_are_stored_when_a_grammar_is_available",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_indexer.py",
+          "symbol": "test_binary_content_is_recorded_without_chunks_and_not_retried",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_indexer.py",
+          "symbol": "test_whitespace_only_file_is_recorded_as_empty",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_indexer.py",
+          "symbol": "test_unreadable_file_fails_alone",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_indexer.py",
+          "symbol": "test_progress_reports_finished_files",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_indexer.py",
+          "symbol": "test_an_edit_during_indexing_is_noticed_by_the_next_sweep",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_indexer.py",
+          "symbol": "test_endpoint_outage_stops_the_run_and_leaves_old_entries_intact",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_indexer.py",
+          "symbol": "test_a_rejected_chunk_is_isolated_to_its_file",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_indexer.py",
+          "symbol": "test_pending_includes_files_not_yet_reached",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/src/kibble_engine/cli.py",
+          "symbol": "_status",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/src/kibble_engine/core/refresh.py",
+          "symbol": "plan",
+          "kind": "method",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/src/kibble_engine/core/session.py",
+          "symbol": "Session",
+          "kind": "class",
+          "depth": 2,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/core/session.py",
+          "symbol": "open_session",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_refresh.py",
+          "symbol": "make",
+          "kind": "function",
+          "depth": 2,
+          "via": "calls"
+        },
+        {
+          "path": "engine/src/kibble_engine/cli.py",
+          "symbol": "_serve",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_smoke.py",
+          "symbol": "test_health_without_auth",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_smoke.py",
+          "symbol": "test_health_requires_token_when_configured",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "scripts/dump_openapi.py",
+          "symbol": "print@dump_openapi.py:7",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "eval/run.py",
+          "symbol": "main",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/src/kibble_engine/core/refresh.py",
+          "symbol": "refresh",
+          "kind": "method",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_refresh.py",
+          "symbol": "test_targeted_refresh_examines_only_the_given_paths",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_refresh.py",
+          "symbol": "test_plan_has_no_side_effects",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_session.py",
+          "symbol": "open_with",
+          "kind": "function",
+          "depth": 3,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/api/app.py",
+          "symbol": "SessionCache",
+          "kind": "class",
+          "depth": 3,
+          "via": "imports"
+        },
+        {
+          "path": "engine/src/kibble_engine/api/app.py",
+          "symbol": "close_all",
+          "kind": "method",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/src/kibble_engine/cli.py",
+          "symbol": "_open",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_probe_learns_the_dimension_and_info_requires_it",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_embedder_id_ignores_base_url_and_query_prefix_but_not_doc_prefix",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_documents_are_batched_and_returned_in_order",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_order_is_restored_from_item_index_not_response_order",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_concurrent_batches_keep_input_order",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_progress_callback_reports_running_totals",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_documents_and_queries_use_their_own_prefixes",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_long_input_is_truncated_but_the_prefix_survives",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_empty_input_is_rejected_before_any_request",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_bearer_token_is_sent_only_when_configured",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_credits_and_not_found_are_distinct_errors",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_provider_timeouts_and_overload_are_retried",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_rate_limit_message_explains_quotas",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_queries_are_batched_with_the_query_prefix",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_transient_server_errors_are_retried_with_backoff",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_retry_after_header_is_honoured",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_persistent_failures_give_up_after_max_retries",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_connection_failures_are_retried_then_reported",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_timeouts_get_a_hint_about_model_loading",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_batches_over_the_servers_limit_are_split_automatically",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_overlong_single_input_is_shrunk_until_it_fits",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_input_that_never_fits_fails_with_a_fix_in_the_message",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_unsupported_request_fails_fast_instead_of_thrashing",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_malformed_responses_raise_response_errors",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_dimensions_are_requested_and_verified",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_ignored_dimensions_error_points_at_slice_dimensions",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_slice_dimensions_keeps_the_first_n_dims_and_renormalises",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_slicing_changes_the_embedder_id_and_cannot_exceed_the_model_size",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_dimension_drift_after_probe_is_caught",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_embedder_openai.py",
+          "symbol": "test_probe_failure_is_a_clean_error",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_refresh.py",
+          "symbol": "test_first_refresh_indexes_everything_and_the_next_is_free",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_refresh.py",
+          "symbol": "test_edit_then_query_sees_the_edit_immediately",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        },
+        {
+          "path": "engine/tests/test_refresh.py",
+          "symbol": "test_new_file_then_query_finds_it_immediately",
+          "kind": "function",
+          "depth": 3,
+          "via": "calls"
+        }
+      ],
+      "timings_ms": {},
+      "degraded": [],
+      "weights": [
+        1.0,
+        1.0
+      ],
+      "query_shape": "graph",
+      "keyword_query": ""
+    }
+  ]
+}

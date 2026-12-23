@@ -375,6 +375,42 @@ def test_replacing_a_target_file_unlinks_incoming_edges(store: SqliteStore) -> N
     assert store.get_callees("login")[0].target is not None  # re-linked
 
 
+def test_resolve_edges_scopes_by_language_family_and_same_file(store: SqliteStore) -> None:
+    store.replace_file(
+        FileRecord("test_core.py", "h1", 1, 10, "python", ""),
+        [chunk("def parse(): pass", X, symbol="parse")],
+        [SymbolRecord("parse", "function", 1, 1, 0)],
+    )
+    store.replace_file(
+        FileRecord("launcher.ts", "h2", 1, 10, "typescript", ""),
+        [chunk("function parseJson() { JSON.parse('{}') }", Y, symbol="parseJson")],
+        [SymbolRecord("parseJson", "function", 1, 1, 0)],
+        [EdgeRecord(0, "calls", "parse")],
+    )
+    store.replace_file(
+        FileRecord("local.ts", "h3", 1, 10, "typescript", ""),
+        [
+            chunk("function dup() {}", X, symbol="dup"),
+            chunk("function run() { dup() }", Y, symbol="run"),
+        ],
+        [
+            SymbolRecord("dup", "function", 1, 1, 0),
+            SymbolRecord("run", "function", 2, 2, 1),
+        ],
+        [EdgeRecord(1, "calls", "dup")],
+    )
+    store.replace_file(
+        FileRecord("other.ts", "h4", 1, 10, "typescript", ""),
+        [chunk("function dup() {}", X, symbol="dup")],
+        [SymbolRecord("dup", "function", 1, 1, 0)],
+    )
+    store.resolve_edges()
+
+    assert store.get_callees("parseJson")[0].target is None
+    dup_target = store.get_callees("run")[0].target
+    assert dup_target is not None and dup_target.file_path == "local.ts"
+
+
 # ------------------------------------------------------------ embedder changes
 
 

@@ -1,0 +1,65 @@
+repo = "kibble"
+sha  = "HEAD"
+
+[[question]]
+id     = "k001"
+kind   = "caller"
+query  = "find_callers"
+expect = ["engine/src/kibble_engine/api/app.py", "eval/run.py"]
+note   = "Python HTTP API and eval runner call find_callers"
+
+[[question]]
+id     = "k002"
+kind   = "caller"
+query  = "replace_file"
+expect = ["engine/src/kibble_engine/core/indexer.py"]
+note   = "Python indexer commits file writes through Store.replace_file"
+
+[[question]]
+id     = "k003"
+kind   = "caller"
+query  = "spawnEngine"
+expect = ["mcp/src/server.ts"]
+note   = "TypeScript MCP server initialize() calls exported spawnEngine()"
+
+[[question]]
+id     = "k004"
+kind   = "caller"
+query  = "parseListeningHandshake"
+expect = ["mcp/src/launcher.ts"]
+note   = "spawnEngine() calls parseListeningHandshake()"
+
+[[question]]
+id     = "k005"
+kind   = "dependency"
+query  = "find_callers"
+expect = ["engine/src/kibble_engine/store/base.py", "engine/src/kibble_engine/store/models.py"]
+note   = "Python graph module imports Store and TraversalResult"
+
+[[question]]
+id     = "k006"
+kind   = "dependency"
+query  = "SqliteStore"
+expect = ["engine/src/kibble_engine/store/models.py"]
+note   = "SqliteStore imports store models"
+
+[[question]]
+id     = "k007"
+kind   = "dependency"
+query  = "initialize"
+expect = ["mcp/src/launcher.ts", "mcp/src/client.ts"]
+note   = "MCP server initialize imports spawnEngine and KibbleClient"
+
+[[question]]
+id     = "k008"
+kind   = "impact"
+query  = "parseListeningHandshake"
+expect = ["mcp/src/server.ts", "mcp/src/index.ts"]
+note   = "Transitive TS impact: parseListeningHandshake <- spawnEngine <- initialize <- main"
+
+[[question]]
+id     = "k009"
+kind   = "impact"
+query  = "Store"
+expect = ["engine/src/kibble_engine/core/graph.py"]
+note   = "Changing Store impacts graph traversal via incoming imports edges"

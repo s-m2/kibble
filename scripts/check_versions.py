@@ -21,8 +21,11 @@ engine_meta = tomllib.loads((root / "engine" / "pyproject.toml").read_text())
 engine_version = engine_meta["project"]["version"]
 
 pkg_version = json.loads((root / "mcp" / "package.json").read_text())["version"]
-match = re.search(r'VERSION = "([^"]+)"', (root / "mcp" / "src" / "version.ts").read_text())
+version_ts = (root / "mcp" / "src" / "version.ts").read_text()
+match = re.search(r'VERSION = "([^"]+)"', version_ts)
 ts_version = match.group(1) if match else "<not found>"
+eng_match = re.search(r'ENGINE_VERSION = "([^"]+)"', version_ts)
+ts_engine_version = eng_match.group(1) if eng_match else "<not found>"
 
 
 def _base_version(v: str) -> str:
@@ -41,10 +44,22 @@ def _base_version(v: str) -> str:
 versions = {
     "kibble-engine": engine_version,
     "mcp/package.json": pkg_version,
-    "mcp/src/version.ts": ts_version,
+    "mcp/src/version.ts (VERSION)": ts_version,
+    "mcp/src/version.ts (ENGINE_VERSION)": ts_engine_version,
 }
+
+if ts_version != pkg_version:
+    sys.exit(f"mcp/src/version.ts VERSION ({ts_version}) != mcp/package.json ({pkg_version})")
+if ts_engine_version != engine_version:
+    sys.exit(
+        f"mcp/src/version.ts ENGINE_VERSION ({ts_engine_version}) "
+        f"!= engine/pyproject.toml ({engine_version})"
+    )
 
 base_versions = {_base_version(v) for v in versions.values()}
 if len(base_versions) != 1:
     sys.exit(f"version mismatch: {versions}")
-print(f"versions match: base {_base_version(engine_version)}")
+print(
+    f"versions match: base {_base_version(engine_version)} "
+    f"(engine={engine_version}, mcp={pkg_version})"
+)

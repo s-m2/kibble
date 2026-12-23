@@ -10,12 +10,12 @@
 - [x] FastAPI endpoints + job model for indexing
 - [x] MCP shim: generated client, launcher lifecycle, tools
 
-## PoC 2: graph
-- [ ] Symbols and edges per file inside `replace_file`
-- [ ] Resolution pass; traversal limits and truncation flags
-- [ ] `find_callers`, `get_dependencies`, `impact_of_change`
+## PoC 2: graph (complete)
+- [x] Symbols and edges per file inside `replace_file`
+- [x] Resolution pass; traversal limits and truncation flags
+- [x] `find_callers`, `get_dependencies`, `impact_of_change`
 - [ ] Hybrid vector + graph retrieval in the eval
-- [ ] Extract anonymous callables as graph symbols (arrows, lambdas, anon fns)
+- [x] Extract anonymous callables as graph symbols (arrows, lambdas, anon fns)
 - [ ] Optional `refresh_index` tool and agent skill (a nudge, not a guarantee)
 
 ## Beyond the PoC (product work)

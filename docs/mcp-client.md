@@ -40,18 +40,34 @@ in config files.
 
 ## 2. OpenCode MCP configuration
 
-OpenCode reads MCP server config from `~/.opencode/mcp.json` (or
-`~/.config/opencode/mcp.json`). Add Kibble as a **per-project** server:
+OpenCode reads project MCP configuration from `.opencode/opencode.json` (or
+`opencode.json`) in the repository root, or global config from
+`~/.config/opencode/opencode.json`. Because Kibble indexes one repo per server,
+configure it **per project**.
+
+You can add it with the OpenCode CLI:
+
+```bash
+opencode mcp add kibble -- npx -y @kibble-ai/mcp /path/to/my-project
+```
+
+Or write `.opencode/opencode.json` directly:
 
 ```json
 {
-  "mcpServers": {
-    "kibble-myproject": {
-      "command": "npx",
-      "args": [
-        "@kibble-ai/mcp@latest",
-        "/path/to/my-project"
-      ]
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "kibble": {
+        "type": "local",
+        "protocol": "legacy",
+        "command": [
+          "npx",
+          "-y",
+          "@kibble-ai/mcp@latest",
+          "/path/to/my-project"
+        ]
+      }
     }
   }
 }
@@ -59,29 +75,43 @@ OpenCode reads MCP server config from `~/.opencode/mcp.json` (or
 
 | Field | Purpose |
 |-------|---------|
-| `command` | `npx` (or `bunx`, `pnpm dlx`) to run `@kibble-ai/mcp` |
-| `args[0]` | Absolute path to the repo root (required by Kibble MCP) |
-| `--config` | Optional path to `<repo>/.kibble/config.toml` (defaults to that path) |
+| `type` | `"local"` (stdio MCP server) |
+| `protocol` | `"legacy"` avoids probing `@kibble-ai/mcp` for newer protocol revisions on startup |
+| `command` | `npx -y @kibble-ai/mcp@latest <repo-root>` (pass `--config <path>` to override `<repo>/.kibble/config.toml`) |
 
-Once configured, OpenCode automatically exposes Kibble's tools:
-`search`, `index`, `index_status`, `index_list`, `status`.
+Verify the connection with:
 
-### During development (working-tree engine)
+```bash
+opencode mcp list
+```
 
-If you're actively developing Kibble itself, point the MCP at your working-tree engine
-instead of the published package:
+Once connected, OpenCode exposes all 8 Kibble tools: `search`, `index`,
+`index_status`, `index_list`, `status`, `find_callers`, `get_dependencies`, and
+`impact_of_change`.
+
+### During development (working-tree engine & shim)
+
+If you're actively developing Kibble itself, point OpenCode at your built `mcp/dist/index.js`
+and working-tree Python engine via `environment`:
 
 ```json
 {
-  "mcpServers": {
-    "kibble-myproject": {
-      "command": "npx",
-      "args": [
-        "@kibble-ai/mcp@latest",
-        "/path/to/my-project"
-      ],
-      "env": {
-        "KIBBLE_ENGINE_CMD": "uv run --project /home/virgo/workspace/kibble/engine kibble-engine serve"
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "kibble": {
+        "type": "local",
+        "protocol": "legacy",
+        "command": [
+          "node",
+          "/home/virgo/workspace/kibble/mcp/dist/index.js",
+          "/path/to/my-project",
+          "--config",
+          "/path/to/my-project/.kibble/config.toml"
+        ],
+        "environment": {
+          "KIBBLE_ENGINE_CMD": "uv run --project /home/virgo/workspace/kibble/engine kibble-engine serve"
+        }
       }
     }
   }
@@ -90,8 +120,7 @@ instead of the published package:
 
 ## 3. Environment variables
 
-The engine needs the embedder API key. Put this in `~/.env` (OpenCode loads it
-automatically) or in the project's `.env`:
+If you use a hosted embedder, set its API key in `~/.env` or the project's `.env`:
 
 ```bash
 # For Ollama (local): no key needed
@@ -116,10 +145,12 @@ when asking about:
 
 - "Where is X defined?" (identifier search)
 - "How does Y work?" (natural language search)
-- "What calls Z?" (cross-file usage)
+- "What calls Z?" (cross-file usage / graph traversal)
+- "What does X import/inherit or what breaks if I change X?" (dependencies / impact)
 - "What changed recently?" (freshness-aware search)
 
-Available tools: `search`, `index`, `index_status`, `index_list`, `status`.
+Available tools: `search`, `index`, `index_status`, `index_list`, `status`,
+`find_callers`, `get_dependencies`, `impact_of_change`.
 
 Index lives in `.kibble/index.db` (gitignored). Config in `.kibble/config.toml`.
 Re-index after significant edits by calling the `index` tool.
@@ -135,7 +166,8 @@ uv run kibble-engine doctor --config /path/to/my-project/.kibble/config.toml
 uv run kibble-engine index --repo /path/to/my-project
 uv run kibble-engine search "how does auth work" --repo /path/to/my-project
 
-# Then in OpenCode, ask: "how does auth work?" — Kibble should answer
+# Check MCP connection
+opencode mcp list
 ```
 
 ## 6. What not to do
@@ -145,9 +177,3 @@ uv run kibble-engine search "how does auth work" --repo /path/to/my-project
   key in the environment
 - ❌ **Don't** enable Kibble globally for all repos — the index is repo-specific, and
   running embeddings on every repo you open would waste quota
-
-## 7. Future: project detection
-
-Longer term (see `docs/roadmap.md`), OpenCode could auto-detect `.kibble/` in the
-current working directory and offer to add Kibble for that project. For now, manual
-per-project config in `mcp.json` is the way.
