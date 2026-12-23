@@ -139,7 +139,8 @@ export async function spawnEngine(
     onStderr?: (line: string) => void;
   },
 ): Promise<EngineInfo> {
-  const { repo, config, env = process.env, onStdout, onStderr } = options;
+  const { repo, config, onStdout, onStderr } = options;
+  const env = options.env ? { ...process.env, ...options.env } : process.env;
 
   const token = generateToken();
   const port = await pickFreePort();
@@ -162,6 +163,11 @@ export async function spawnEngine(
     env: childEnv,
     stdio: ["pipe", "pipe", "pipe"],
     cwd: repo,
+  });
+
+  let spawnError: Error | null = null;
+  proc.on("error", (err) => {
+    spawnError = err;
   });
 
   const cleanup = () => {
@@ -200,6 +206,9 @@ export async function spawnEngine(
   if (!handshake) {
     await stderrDone;
     cleanup();
+    if (spawnError) {
+      throw new Error(`Failed to spawn engine (${command}): ${(spawnError as Error).message}`);
+    }
     const detail = stderrTail.length ? `: ${stderrTail.join(" | ")}` : "";
     throw new Error(`Engine exited before emitting listening handshake${detail}`);
   }

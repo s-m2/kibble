@@ -84,13 +84,27 @@ server.listen(port, "127.0.0.1", () => {
     try {
       info = await spawnEngine({
         repo: dir,
-        env: { KIBBLE_ENGINE_CMD: `node ${scriptPath}` },
+        env: { KIBBLE_ENGINE_CMD: `${process.execPath} ${scriptPath}` },
       });
       expect(info.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
       expect(info.token).toHaveLength(64);
       expect(info.pid).toBeGreaterThan(0);
     } finally {
       if (info) killEngine(info.pid);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects clearly when the engine binary cannot be spawned", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kibble-launcher-missing-"));
+    try {
+      await expect(
+        spawnEngine({
+          repo: dir,
+          env: { KIBBLE_ENGINE_CMD: "/nonexistent/kibble-missing-binary" },
+        }),
+      ).rejects.toThrow(/Failed to spawn engine/);
+    } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
