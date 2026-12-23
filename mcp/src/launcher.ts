@@ -1,4 +1,4 @@
-import { VERSION } from "./version.js";
+import { ENGINE_VERSION } from "./version.js";
 import { createServer } from "http";
 import { spawn } from "child_process";
 
@@ -31,7 +31,7 @@ export function resolveEngineCommand(
   }
   return {
     command: "uvx",
-    args: ["--from", `kibble-engine==${VERSION}`, "kibble-engine", "serve"],
+    args: ["--from", `kibble-engine==${ENGINE_VERSION}`, "kibble-engine", "serve"],
   };
 }
 

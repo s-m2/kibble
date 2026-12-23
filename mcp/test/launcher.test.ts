@@ -8,13 +8,13 @@ import {
   resolveEngineCommand,
   spawnEngine,
 } from "../src/launcher.js";
-import { VERSION } from "../src/version.js";
+import { ENGINE_VERSION } from "../src/version.js";
 
 describe("resolveEngineCommand", () => {
   it("defaults to uvx with the exact matching engine version", () => {
     expect(resolveEngineCommand({})).toEqual({
       command: "uvx",
-      args: ["--from", `kibble-engine==${VERSION}`, "kibble-engine", "serve"],
+      args: ["--from", `kibble-engine==${ENGINE_VERSION}`, "kibble-engine", "serve"],
     });
   });
 
