@@ -2,13 +2,14 @@
 
 **Bite-sized codebase intelligence for coding agents.**
 
-Kibble indexes a repository and gives coding agents (Claude Code, Cursor, and any
-MCP client) fast, *fresh* answers about it: where something lives, what calls it,
+Kibble indexes a repository and gives coding agents (Claude Code, Cursor, OpenCode,
+and any MCP client) fast, *fresh* answers about it: where something lives, what calls it,
 and what a change might affect. It chunks code along syntax boundaries, combines
-vector and keyword retrieval, and (soon) a call/import graph, all in a single local
+vector, keyword, and call/import/inheritance graph retrieval, all in a single local
 SQLite file.
 
-> **Status: PoC 1 complete.** Vector + hybrid search, freshness, eval harness,
+> **Status: PoC 1 + PoC 2 (graph) complete.** Vector + hybrid search, call/import/inheritance
+> graph (`find_callers`, `get_dependencies`, `impact_of_change`), freshness, eval harness,
 > HTTP API, and MCP server are implemented and tested. See [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Design in one minute
@@ -61,9 +62,10 @@ and has no telemetry. API keys are read from environment variables only.
 
 ## Limitations (so far)
 
-By design: single language first (TS/JS/Python), repositories up to a few thousand
-files, brute-force vector search, name-based (not type-resolved) call edges until
-the resolver lands (PoC 2). Graph edges (symbols stored, call edges not yet extracted).
+By design: TypeScript/JavaScript/Python first, repositories up to a few thousand files,
+brute-force vector search, and language-family / same-file scoped name-based edge
+resolution (full type/import-path resolution across same-language name collisions is
+future work).
 
 ## License
 

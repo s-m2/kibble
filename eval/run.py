@@ -95,10 +95,7 @@ def make_configs() -> list[tuple[str, SearchConfig]]:
     for k in (20, 60, 200):
         configs.append((f"hybrid-rrf_k_{k}", SearchConfig(mode="hybrid", rrf_k=k)))
 
-    # Graph retrieval configs
-    configs.append(("graph-callers", SearchConfig(mode="graph", max_depth=3, max_nodes=100)))
-    configs.append(("graph-dependencies", SearchConfig(mode="graph", max_depth=3, max_nodes=100)))
-    configs.append(("graph-impact", SearchConfig(mode="graph", max_depth=3, max_nodes=100)))
+    configs.append(("graph", SearchConfig(mode="graph", max_depth=3, max_nodes=100)))
 
     return configs
 
@@ -226,13 +223,19 @@ def run_eval(
 
 def main():
     parser = argparse.ArgumentParser(description="Kibble retrieval evaluation runner")
-    parser.add_argument("--repo", required=True, help="Repo name under eval/.repos/")
+    parser.add_argument("--repo", help="Repo name under eval/.repos/")
+    parser.add_argument("--repo-path", help="Explicit path to repository root")
     parser.add_argument("--config", required=True, help="Embedder config TOML path")
     parser.add_argument("--questions", required=True, help="Questions TOML path")
     parser.add_argument("--out", required=True, help="Output JSON path")
     args = parser.parse_args()
 
-    repo_root = Path(__file__).parent / ".repos" / args.repo
+    if args.repo_path:
+        repo_root = Path(args.repo_path)
+    elif args.repo:
+        repo_root = Path(__file__).parent / ".repos" / args.repo
+    else:
+        parser.error("Either --repo or --repo-path is required")
     config_path = Path(args.config)
     questions_path = Path(args.questions)
     out_path = Path(args.out)

@@ -96,7 +96,7 @@ def py_call_node(name: str) -> T:
         "call",
         f"{name}()",
         tree("identifier", name),
-        func=0,
+        function=0,
     )
 
 

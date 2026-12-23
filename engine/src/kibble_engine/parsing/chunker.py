@@ -82,9 +82,15 @@ class _Ctx:
     spec: LanguageSpec | None
     max_chars: int
     min_chars: int
+    imports: dict[str, str] = field(default_factory=dict)
 
     def line_of(self, offset: int) -> int:
         return bisect.bisect_right(self.line_starts, offset)
+
+    def col_of(self, offset: int) -> int:
+        line = self.line_of(offset)
+        line_start = self.line_starts[line - 1] if line > 0 else 0
+        return offset - line_start + 1
 
 
 # ----------------------------------------------------------------------- public
@@ -120,7 +126,8 @@ def chunk_tree(
     min_chars: int = DEFAULT_MIN_CHARS,
 ) -> ParsedFile:
     """Chunk an already-parsed tree. Separate from `chunk_file` so tests can pass fake trees."""
-    ctx = _make_ctx(source, spec, max_chars, min_chars)
+    imports = spec.imports(root, source) if spec.imports is not None else {}
+    ctx = _make_ctx(source, spec, max_chars, min_chars, imports=imports)
     units = _build_units(ctx, root.children, None)
     return _emit(ctx, path, spec.name, _merge(ctx, units), root.has_error, False)
 
@@ -140,11 +147,18 @@ def _parse(spec: LanguageSpec, data: bytes) -> SyntaxNode:
     return Parser(language).parse(data).root_node
 
 
-def _make_ctx(source: bytes, spec: LanguageSpec | None, max_chars: int, min_chars: int) -> _Ctx:
+def _make_ctx(
+    source: bytes,
+    spec: LanguageSpec | None,
+    max_chars: int,
+    min_chars: int,
+    *,
+    imports: dict[str, str] | None = None,
+) -> _Ctx:
     if max_chars < 1 or min_chars < 0:
         raise ValueError("max_chars must be >= 1 and min_chars >= 0")
     starts = [0] + [m.end() for m in re.finditer(rb"\n", source)]
-    return _Ctx(source, starts, spec, max_chars, min_chars)
+    return _Ctx(source, starts, spec, max_chars, min_chars, imports or {})
 
 
 # ----------------------------------------------------------------------- units
@@ -185,6 +199,45 @@ def _adjacent_tail(ctx: _Ctx, comments: Sequence[SyntaxNode], node: SyntaxNode) 
     return tail
 
 
+def _anon_name(ctx: _Ctx, start_byte: int, label: str) -> str:
+    line = ctx.line_of(start_byte)
+    col = ctx.col_of(start_byte)
+    clean = re.sub(r"[^A-Za-z0-9_]+", "_", label).strip("_") or "anon"
+    return f"__anon_{line}_{col}_{clean}"
+
+
+_IDENT_TYPES = frozenset({"identifier", "type_identifier"})
+
+
+def _used_import_edges(
+    ctx: _Ctx,
+    node: SyntaxNode,
+    symbol_name: str,
+    *,
+    span: tuple[int, int] | None = None,
+) -> list[tuple[str, str, str]]:
+    if not ctx.imports:
+        return []
+    seen: set[str] = set()
+    edges: list[tuple[str, str, str]] = []
+
+    def walk(cur: SyntaxNode) -> None:
+        if span is not None and (cur.end_byte < span[0] or cur.start_byte > span[1]):
+            return
+        if cur.type in _IDENT_TYPES:
+            local = ctx.source[cur.start_byte : cur.end_byte].decode("utf-8", errors="replace")
+            target = ctx.imports.get(local)
+            if target and target != symbol_name and target not in seen:
+                seen.add(target)
+                edges.append((symbol_name, "imports", target))
+            return
+        for child in cur.children:
+            walk(child)
+
+    walk(node)
+    return edges
+
+
 def _units_for_node(ctx: _Ctx, node: SyntaxNode, start: int, parent: str | None) -> list[_Unit]:
     assert ctx.spec is not None
     inner = ctx.spec.unwrap(node)
@@ -192,7 +245,16 @@ def _units_for_node(ctx: _Ctx, node: SyntaxNode, start: int, parent: str | None)
     end = node.end_byte
 
     if described is None:
-        return _fit(ctx, _Unit(start, end, "statements", None, parent), node)
+        unit = _Unit(start, end, "statements", None, parent)
+        if parent is None and ctx.spec.module_callables is not None:
+            for mc in ctx.spec.module_callables(node, ctx.source):
+                anon = _anon_name(ctx, mc.start_byte, mc.label)
+                unit.syms.append(_Sym(anon, "function", mc.start_byte, mc.end_byte, None))
+                unit.edges.extend((anon, kind, target) for kind, target in mc.edges)
+                unit.edges.extend(
+                    _used_import_edges(ctx, node, anon, span=(mc.start_byte, mc.end_byte))
+                )
+        return _fit(ctx, unit, node)
 
     kind = "method" if parent is not None and described.kind == "function" else described.kind
     name = described.name
@@ -202,8 +264,14 @@ def _units_for_node(ctx: _Ctx, node: SyntaxNode, start: int, parent: str | None)
         return _class_units(ctx, node, inner, start, parent, name, syms)
 
     unit = _Unit(start, end, kind, name, parent, syms, [name] if name else [])
-    if ctx.spec.edges is not None and name:
-        unit.edges = [(name, kind, target) for kind, target in ctx.spec.edges(node, ctx.source)]
+    if ctx.spec.edges is not None and name and kind in SYMBOL_KINDS:
+        unit.edges = [(name, ekind, target) for ekind, target in ctx.spec.edges(inner, ctx.source)]
+        unit.edges.extend(_used_import_edges(ctx, inner, name))
+    if ctx.spec.nested_symbols is not None and name and kind in SYMBOL_KINDS:
+        for ns in ctx.spec.nested_symbols(inner, ctx.source):
+            unit.syms.append(_Sym(ns.name, ns.kind, ns.start_byte, ns.end_byte, name))
+            unit.edges.extend((ns.name, ekind, target) for ekind, target in ns.edges)
+            unit.edges.extend(_used_import_edges(ctx, ns.node, ns.name))
     return _fit(ctx, unit, node)
 
 
@@ -226,7 +294,10 @@ def _class_units(
         member_syms = _member_symbols(ctx, members, qualified)
         unit = _Unit(start, end, "class", name, parent, syms + member_syms, names)
         if ctx.spec.edges is not None and name:
-            unit.edges = [(name, kind, target) for kind, target in ctx.spec.edges(node, ctx.source)]
+            unit.edges = [
+                (name, kind, target) for kind, target in ctx.spec.edges(inner, ctx.source)
+            ]
+            unit.edges.extend(_used_import_edges(ctx, inner, name))
             member_name_by_node = {
                 id(m): s.name for m, s in zip(members, member_syms, strict=False)
             }
@@ -236,7 +307,8 @@ def _class_units(
                 member_name = member_name_by_node.get(id(member))
                 if member_name is None:
                     continue
-                for kind, target in ctx.spec.edges(member, ctx.source):
+                member_inner = ctx.spec.unwrap(member)
+                for kind, target in ctx.spec.edges(member_inner, ctx.source):
                     unit.edges.append((member_name, kind, target))
         return [unit]
 
@@ -245,7 +317,8 @@ def _class_units(
     header_end = member_units[0].start if member_units else end
     header = _Unit(start, header_end, "class", name, parent, syms, names)
     if ctx.spec.edges is not None and name:
-        header.edges = [(name, kind, target) for kind, target in ctx.spec.edges(node, ctx.source)]
+        header.edges = [(name, kind, target) for kind, target in ctx.spec.edges(inner, ctx.source)]
+        header.edges.extend(_used_import_edges(ctx, inner, name))
     result = _fit(ctx, header, None)
     result.extend(member_units)
     if member_units and member_units[-1].end < end:
@@ -445,7 +518,7 @@ def _emit(
         start_line = ctx.line_of(start)
         end_line = max(start_line, ctx.line_of(max(unit.end - 1, start)))
         embed_text = _embed_text(path, language, unit, content)
-        names = [*unit.names, *(s.name for s in unit.syms)]
+        names = [*unit.names, *(s.name for s in unit.syms if not s.name.startswith("__anon_"))]
         chunk_index = len(chunks)
         chunks.append(
             ChunkSpec(
@@ -507,7 +580,11 @@ def _embed_text(path: str, language: str, unit: _Unit, content: str) -> str:
     else:
         if unit.parent:
             lines.append(f"Within: {unit.parent}")
-        contained = list(dict.fromkeys([*unit.names, *(s.name for s in unit.syms)]))
+        contained = list(
+            dict.fromkeys(
+                [*unit.names, *(s.name for s in unit.syms if not s.name.startswith("__anon_"))]
+            )
+        )
         if contained:
             lines.append("Contains: " + ", ".join(contained[:12]))
     if unit.part is not None:

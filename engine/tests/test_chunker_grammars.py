@@ -228,3 +228,171 @@ def test_python_large_class_is_split_by_method() -> None:
     get = next(c for c in parsed.chunks if c.symbol == "get")
     assert get.kind == "method" and get.parent_symbol == "Client"
     assert_covers(parsed, PY_SAMPLE)
+
+
+def test_typescript_real_grammar_edges() -> None:
+    source = """export function top(items: string[]) {
+  return items.map((x) => normalize(x));
+}
+
+export const arrowFn = (a: { run: () => void }) => {
+  a.run();
+};
+
+export class Sub extends Base implements Runner {
+  fieldFn = () => {
+    helper();
+  };
+}
+"""
+    parsed = chunk_file("src/edges.ts", source, min_chars=1)
+    by_idx = {i: s.name for i, s in enumerate(parsed.symbols)}
+    edges = {(by_idx[e.source_index], e.kind, e.target_name) for e in parsed.edges}
+    assert ("top", "calls", "map") in edges
+    assert ("top", "calls", "normalize") in edges
+    assert ("arrowFn", "calls", "run") in edges
+    assert ("Sub", "inherits", "Base") in edges
+    assert ("Sub", "inherits", "Runner") in edges
+    assert ("fieldFn", "calls", "helper") in edges
+
+
+def test_javascript_real_grammar_edges() -> None:
+    source = """const makeUser = function (db) {
+  return db.insert();
+};
+
+class Child extends Parent {
+  work() {
+    this.step();
+  }
+}
+"""
+    parsed = chunk_file("src/edges.js", source, min_chars=1)
+    by_idx = {i: s.name for i, s in enumerate(parsed.symbols)}
+    edges = {(by_idx[e.source_index], e.kind, e.target_name) for e in parsed.edges}
+    assert ("makeUser", "calls", "insert") in edges
+    assert ("Child", "inherits", "Parent") in edges
+    assert ("work", "calls", "step") in edges
+
+
+def test_python_real_grammar_edges() -> None:
+    source = """@decorator
+def fetch(items):
+    fn = lambda x: transform(x)
+    return self_call(fn(items))
+
+
+class Sub(Base, mod.Mixin):
+    @property
+    def value(self):
+        return self.compute()
+"""
+    parsed = chunk_file("pkg/edges.py", source, min_chars=1)
+    by_idx = {i: s.name for i, s in enumerate(parsed.symbols)}
+    edges = {(by_idx[e.source_index], e.kind, e.target_name) for e in parsed.edges}
+    assert ("fetch", "calls", "transform") in edges
+    assert ("fetch", "calls", "self_call") in edges
+    assert ("fetch", "calls", "fn") in edges
+    assert ("Sub", "inherits", "Base") in edges
+    assert ("Sub", "inherits", "Mixin") in edges
+    assert ("value", "calls", "compute") in edges
+
+
+def test_javascript_module_callbacks_references_and_imports() -> None:
+    source = """const { authenticateToken } = require("../middleware/auth");
+const { generateAccessToken } = require("../controllers/auth");
+
+router.use(authenticateToken);
+
+router.post("/dev-login", validateEmail, async (req, res) => {
+  return generateAccessToken(req.user);
+});
+"""
+    parsed = chunk_file("src/routes/auth.js", source, min_chars=1)
+    by_idx = {i: s.name for i, s in enumerate(parsed.symbols)}
+    edges = {(by_idx[e.source_index], e.kind, e.target_name) for e in parsed.edges}
+
+    use_syms = [
+        s for s in parsed.symbols if s.name.startswith("__anon_") and "router_use" in s.name
+    ]
+    post_syms = [
+        s for s in parsed.symbols if s.name.startswith("__anon_") and "router_post" in s.name
+    ]
+    assert len(use_syms) == 1
+    assert len(post_syms) == 1
+
+    use_name = use_syms[0].name
+    post_name = post_syms[0].name
+    assert (use_name, "references", "authenticateToken") in edges
+    assert (use_name, "imports", "authenticateToken") in edges
+    assert (post_name, "calls", "generateAccessToken") in edges
+    assert (post_name, "references", "validateEmail") in edges
+    assert (post_name, "imports", "generateAccessToken") in edges
+    assert all(
+        "__anon_" not in c.embed_text and "__anon_" not in c.symbol_terms for c in parsed.chunks
+    )
+
+
+def test_python_imports_and_module_calls() -> None:
+    source = """from kibble_engine.store.base import Store
+from kibble_engine.store.models import SymbolRef as SymRef
+
+def inspect(store: Store) -> SymRef:
+    return store.get_symbol_by_name("x")
+
+app.add_middleware(AuthMiddleware)
+"""
+    parsed = chunk_file("pkg/mod.py", source, min_chars=1)
+    by_idx = {i: s.name for i, s in enumerate(parsed.symbols)}
+    edges = {(by_idx[e.source_index], e.kind, e.target_name) for e in parsed.edges}
+
+    assert ("inspect", "imports", "Store") in edges
+    assert ("inspect", "imports", "SymbolRef") in edges
+    assert ("inspect", "imports", "base") not in edges
+    assert ("inspect", "calls", "get_symbol_by_name") in edges
+
+    mw_syms = [s for s in parsed.symbols if s.name.startswith("__anon_")]
+    assert len(mw_syms) == 1
+    assert (mw_syms[0].name, "references", "AuthMiddleware") in edges
+
+
+def test_factory_returned_nested_functions_are_extracted() -> None:
+    js_src = """const { ForbiddenError } = require("../errors");
+
+const createAuth = (deps) => {
+  const authenticateToken = function (req, res, next) {
+    if (!req.user) return next(new ForbiddenError("no"));
+    return deps.isRevoked(req.user);
+  };
+  function privateHelper() {
+    unusedInternalCall();
+  }
+  return { authenticateToken };
+};
+"""
+    js_parsed = chunk_file("src/middleware/auth.js", js_src, min_chars=1)
+    assert ("authenticateToken", "function", "createAuth") in symbols(js_parsed)
+    assert ("privateHelper", "function", "createAuth") not in symbols(js_parsed)
+
+    by_idx = {i: s.name for i, s in enumerate(js_parsed.symbols)}
+    js_edges = {(by_idx[e.source_index], e.kind, e.target_name) for e in js_parsed.edges}
+    assert ("authenticateToken", "calls", "isRevoked") in js_edges
+    assert ("authenticateToken", "imports", "ForbiddenError") in js_edges
+    assert ("createAuth", "calls", "isRevoked") not in js_edges
+
+    py_src = """from pkg import Helper
+
+def make_handler():
+    def inner():
+        return Helper()
+    def unreturned():
+        secret()
+    return inner
+"""
+    py_parsed = chunk_file("pkg/factory.py", py_src, min_chars=1)
+    assert ("inner", "function", "make_handler") in symbols(py_parsed)
+    assert ("unreturned", "function", "make_handler") not in symbols(py_parsed)
+    py_by_idx = {i: s.name for i, s in enumerate(py_parsed.symbols)}
+    py_edges = {(py_by_idx[e.source_index], e.kind, e.target_name) for e in py_parsed.edges}
+    assert ("inner", "calls", "Helper") in py_edges
+    assert ("inner", "imports", "Helper") in py_edges

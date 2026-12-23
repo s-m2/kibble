@@ -294,3 +294,45 @@ kind   = "impact"
 query  = "sendMagicLink"
 expect = ["src/routes/auth.js"]
 note   = "Changing magic link sending affects auth routes"
+
+[[question]]
+id     = "q043"
+kind   = "caller"
+query  = "isRevoked"
+expect = ["src/middleware/auth.js"]
+note   = "Called via member_expression inside nested jwt.verify callback in createAuthMiddleware"
+
+[[question]]
+id     = "q044"
+kind   = "caller"
+query  = "isRetryableError"
+expect = ["src/db/transaction.js"]
+note   = "2-hop transitive caller: isRetryableError <- isRetryableTransactionError <- transaction.execute"
+
+[[question]]
+id     = "q045"
+kind   = "dependency"
+query  = "InvalidRequestError"
+expect = ["src/errors.js"]
+note   = "Class inheritance: InvalidRequestError extends AppError"
+
+[[question]]
+id     = "q046"
+kind   = "impact"
+query  = "isRetryableError"
+expect = ["src/db/transaction.js"]
+note   = "Changing retryability check impacts transaction execution across files"
+
+[[question]]
+id     = "q047"
+kind   = "dependency"
+query  = "sendMagicLink"
+expect = ["src/errors.js"]
+note   = "Cross-file CommonJS require + inheritance: sendMagicLink imports MagicLinkError extends AppError"
+
+[[question]]
+id     = "q048"
+kind   = "dependency"
+query  = "authenticateToken"
+expect = ["src/errors.js"]
+note   = "Factory-exported authenticateToken imports UnauthorizedError and ForbiddenError from src/errors.js"
