@@ -11,7 +11,7 @@ dependencies = [
   "pydantic",
   "httpx2",
   "sqlite-vec",
-  "tree-sitter>=0.25",
+  "tree-sitter>=0.27.0",
   "tree-sitter-python",
   "tree-sitter-javascript",
   "tree-sitter-typescript",
